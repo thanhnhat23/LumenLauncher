@@ -1,0 +1,4 @@
+interface:
+  display_name: "Lumen Workflow"
+  short_description: "Apply Lumen branch, test and localization rules"
+  default_prompt: "Use $lumen-workflow for this Lumen Launcher change."
