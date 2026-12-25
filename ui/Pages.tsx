@@ -1,3 +1,4 @@
+import { tr, locale } from "./i18n";
 import { HistoryGC, MemoryOptions } from "./Memory";
 import { ProjectPage } from "./Project";
 import { Create } from "./Create";
@@ -57,10 +58,10 @@ type Perf = {
   stats: string;
 };
 const titles: Record<string, string> = {
-  saves: "Thế giới",
-  resourcepacks: "Gói tài nguyên",
-  shaderpacks: "Shader",
-  screenshots: "Ảnh chụp",
+  saves: tr("worlds"),
+  resourcepacks: tr("resource_packs"),
+  shaderpacks: tr("shaders"),
+  screenshots: tr("screenshots"),
 };
 const imgAllowed = (s?: string): s is string =>
   !!s &&
@@ -135,7 +136,12 @@ function Browser({ i, run, notify, busy, go }: Props) {
         : undefined,
     ),
     [loading, setLoading] = useState(false);
-  const kinds = ["Mod", "Modpack", "Gói tài nguyên", "Shader"];
+  const kinds = [
+    tr("mods"),
+    tr("modpack"),
+    tr("resource_packs"),
+    tr("shaders"),
+  ];
   const [error, report] = useState(""),
     [revision, refresh] = useState(0);
   const blocked = cf && !key;
@@ -223,7 +229,7 @@ function Browser({ i, run, notify, busy, go }: Props) {
   return (
     <>
       <div className="line">
-        <h2>Khám phá</h2>
+        <h2>{tr("discover")}</h2>
         <p>
           {i.name} · Minecraft {i.version} · {i.loader}
         </p>
@@ -249,7 +255,7 @@ function Browser({ i, run, notify, busy, go }: Props) {
         <div className="flex gap-2">
           {cf && (
             <button onClick={() => run("browser", { site: "curse", kind })}>
-              Mở CurseForge
+              {tr("open_curseforge")}
               <ExternalLink />
             </button>
           )}
@@ -259,7 +265,7 @@ function Browser({ i, run, notify, busy, go }: Props) {
               onClick={() => run("local", { kind }, true)}
             >
               <FolderOpen />
-              Thêm từ máy
+              {tr("add_local_file")}
             </button>
           )}
         </div>
@@ -284,12 +290,12 @@ function Browser({ i, run, notify, busy, go }: Props) {
       {cf && !key ? (
         <section className="panel">
           <h3>
-            {kind === 1 ? "Modpack CurseForge" : "Tải qua trang CurseForge"}
+            {kind === 1 ? "Modpack CurseForge" : tr("download_via_curseforge")}
           </h3>
           <p>
             {kind === 1
-              ? "Gói CurseForge ZIP cần trình cài của nhà cung cấp. Lumen nhập được MRPACK và ZIP Prism ở Thư viện."
-              : "Mở CurseForge, chọn đúng phiên bản Minecraft và loader, sau đó dùng Thêm từ máy để chọn tệp đã tải. Để tìm và cài trực tiếp, cấu hình LUMEN_CURSEFORGE_API_KEY rồi mở lại Lumen."}
+              ? tr("curseforge_zip_packs_need_the_provider")
+              : tr("choose_your_minecraft_version_and_loader")}
           </p>
         </section>
       ) : (
@@ -300,16 +306,16 @@ function Browser({ i, run, notify, busy, go }: Props) {
                 <Search />
                 <input
                   type="search"
-                  aria-label="Tìm nội dung"
+                  aria-label={tr("search_content")}
                   value={q}
                   placeholder={
-                    "Tìm " + kinds[kind].toLowerCase() + " trên " + label
+                    tr("search") + kinds[kind].toLowerCase() + tr("on") + label
                   }
                   onChange={(e) => setQ(e.target.value)}
                 />
               </label>
               <small>
-                {query ? "Kết quả tìm kiếm" : "Phổ biến"} · {i.version}
+                {query ? tr("search_results") : tr("popular")} · {i.version}
               </small>
             </div>
           )}
@@ -322,15 +328,17 @@ function Browser({ i, run, notify, busy, go }: Props) {
                   else refresh((v) => v + 1);
                 }}
               >
-                {selected ? "Trở lại" : "Thử lại"}
+                {selected ? tr("back") : tr("try_again")}
               </button>
             </div>
           ) : loading ? (
-            <p>Đang tải từ {label}…</p>
+            <p>
+              {tr("loading_from")} {label}…
+            </p>
           ) : (
             <>
               {hits?.length === 0 && (
-                <p>Không có kết quả phù hợp với bản game và loader đã chọn.</p>
+                <p>{tr("no_results_for_this_game_version")}</p>
               )}
               <div className="catalog-grid">
                 {hits?.map((p) => (
@@ -355,16 +363,17 @@ function Browser({ i, run, notify, busy, go }: Props) {
                     <p>{p.description}</p>
                     <div className="catalog-actions">
                       <small>
-                        {(p.downloads ?? 0).toLocaleString("vi")} lượt tải
+                        {(p.downloads ?? 0).toLocaleString(locale)}{" "}
+                        {tr("downloads")}
                       </small>
                       <Icon
-                        label={"Xem trên " + label}
+                        label={tr("view_on") + label}
                         onClick={() => web(p.project_id)}
                       >
                         <ExternalLink />
                       </Icon>
                       <button onClick={() => openProject(p)}>
-                        Xem chi tiết
+                        {tr("view_details")}
                       </button>
                     </div>
                   </article>
@@ -385,69 +394,67 @@ function Tuning({ i, go, run, mods, notify, closePref, busy }: Props) {
       .then(setPerf)
       .catch((e) => notify(String(e)));
   }, [i.id]);
-  const names = ["Cân bằng", "Nhẹ", "Hoàn tác"];
+  const names = [tr("balanced"), tr("lightweight"), tr("undo")];
   const fmt = (v: string, n: number) =>
     !v
       ? "—"
       : n === 3
         ? v === "true"
-          ? "Bật"
-          : "Tắt"
+          ? tr("on_2")
+          : tr("off")
         : n === 4
-          ? (["Tất cả", "Giảm", "Ít nhất"][+v] ?? v)
+          ? ([tr("all"), tr("reduced"), tr("minimal")][+v] ?? v)
           : v;
   return (
     <>
-      <h2>Hiệu năng</h2>
+      <h2>{tr("performance")}</h2>
       <HistoryGC i={i} run={run} go={go} busy={busy} />
       <div className="panel">
         {closePref}
-        <p>
-          Giải phóng giao diện WebView2 và tiến trình Lumen sau khi Java khởi
-          chạy. Tắt nếu muốn theo dõi console.
-        </p>
+        <p>{tr("close_lumen_and_webview2_after_java")}</p>
       </div>
       <div className="panel">
         {typeof perf?.iris?.active === "boolean" && (
           <div className="line">
             <div>
               <h3>
-                Iris · {perf.iris.active ? "Đang bật shader" : "Đã tắt shader"}
+                Iris ·{" "}
+                {perf.iris.active
+                  ? tr("shaders_enabled")
+                  : tr("shaders_disabled")}
               </h3>
               <p>
-                {perf.iris.pack || "Chưa chọn gói"} · Giữ gói đã chọn khi tắt.
+                {perf.iris.pack || tr("no_pack_selected")}{" "}
+                {tr("keeps_the_selected_pack_when_disabled")}
               </p>
             </div>
             <button
               disabled={busy}
               onClick={() => run("iris", { enabled: !perf.iris?.active }, true)}
             >
-              {perf.iris.active ? "Tắt shader" : "Bật shader"}
+              {perf.iris.active ? tr("disable_shaders") : tr("enable_shaders")}
             </button>
           </div>
         )}
-        <h3>Đồ họa và mô phỏng</h3>
-        <p>
-          Tầm nhìn ngắn hơn giúp giảm số chunk cần dựng. Khoảng mô phỏng thấp có
-          thể ảnh hưởng trang trại trong world đơn.
-        </p>
+        <h3>{tr("graphics_and_simulation")}</h3>
+        <p>{tr("shorter_view_distance_reduces_chunk_rendering")}</p>
         <table>
           <thead>
             <tr>
-              <th>Thiết lập</th>
-              <th>Hiện tại</th>
-              <th>Cân bằng</th>
-              <th>Nhẹ</th>
+              <th>{tr("setting")}</th>
+              <th>{tr("current")}</th>
+              <th>{tr("balanced")}</th>
+              <th>{tr("lightweight")}</th>
             </tr>
           </thead>
           <tbody>
             {perf &&
               [
-                "Tầm nhìn (chunk)",
-                "Mô phỏng (chunk)",
-                "Tầm nhìn thực thể",
-                "Bóng thực thể",
-                "Hạt",
+                tr("view_distance_chunks"),
+                tr("simulation_chunks"),
+                tr("entity_distance"),
+                tr("entity_shadows"),
+                tr("particles"),
               ].map((label, n) => (
                 <tr key={label}>
                   <td>{label}</td>
@@ -471,7 +478,7 @@ function Tuning({ i, go, run, mods, notify, closePref, busy }: Props) {
         </div>
       </div>
       <div className="panel">
-        <h3>Mod hiệu năng đang bật</h3>
+        <h3>{tr("enabled_performance_mods")}</h3>
         <p>
           {mods
             .filter(
@@ -490,33 +497,27 @@ function Tuning({ i, go, run, mods, notify, closePref, busy }: Props) {
                 ].includes(m.id),
             )
             .map((m) => m.title)
-            .join(" · ") || "Không phát hiện mod trong danh sách theo dõi."}
+            .join(" · ") || tr("no_monitored_mods_found")}
         </p>
       </div>
       <div className="panel">
         <h3>LumenFrames</h3>
-        <p>
-          Đo FPS và p99 mỗi 256 khung hình, kể cả menu. Đo bằng Rust hoặc Java
-          dự phòng.
-        </p>
+        <p>{tr("measures_fps_and_p99_every_256")}</p>
         {perf?.stats && <code>{perf.stats}</code>}
         {mods.some((m) => m.id === "lumen_frames") ? (
-          <p>Đã có trong danh sách mod.</p>
+          <p>{tr("already_in_your_mod_list")}</p>
         ) : (
           i.version === "26.2" &&
           i.loader.startsWith("Fabric") && (
             <button onClick={() => run("meter", {}, true)}>
-              Cài bộ đo thử nghiệm
+              {tr("install_experimental_meter")}
             </button>
           )
         )}
       </div>
       {choice !== undefined && (
         <Modal close={() => setChoice(undefined)} title={names[choice]}>
-          <p>
-            Đóng game trước khi tiếp tục. Lumen lưu bản sao options.txt trong
-            lumen-backups và chỉ thay đổi 5 mục trên.
-          </p>
+          <p>{tr("close_the_game_first_lumen_backs_2")}</p>
           <button
             className="primary"
             disabled={busy}
@@ -526,7 +527,7 @@ function Tuning({ i, go, run, mods, notify, closePref, busy }: Props) {
               )
             }
           >
-            Xác nhận
+            {tr("confirm")}
           </button>
         </Modal>
       )}
@@ -582,23 +583,23 @@ function Config({
   }, [logs.log]);
   return (
     <>
-      <h2>Cài đặt</h2>
+      <h2>{tr("settings")}</h2>
       <section className="panel">
         <div className="line">
           <h3>
-            Tài khoản ·{" "}
+            {tr("account")}{" "}
             {profile === -1 ? "Microsoft" : lib.profiles[profile] || "Demo"}
           </h3>
-          <button onClick={openAccount}>Tài khoản và skin</button>
+          <button onClick={openAccount}>{tr("accounts_and_skins")}</button>
         </div>
         {closePref}
         <div className="line">
-          <strong>Màu giao diện</strong>
+          <strong>{tr("theme")}</strong>
           <div className="tone-row">
             {[
-              ["mint", "Bạc hà"],
-              ["ice", "Băng"],
-              ["sand", "Hổ phách"],
+              ["mint", tr("mint")],
+              ["ice", tr("ice")],
+              ["sand", tr("amber")],
             ].map(([id, label]) => (
               <button
                 key={id}
@@ -615,9 +616,11 @@ function Config({
         </div>
       </section>
       <div className="panel">
-        <h3>Instance · {i.id}</h3>
+        <h3>
+          {tr("instance")} {i.id}
+        </h3>
         <label>
-          Tên trong Lumen
+          {tr("display_name")}
           <input
             value={cfg.name}
             onChange={(e) => setCfg({ ...cfg, name: e.target.value })}
@@ -626,7 +629,7 @@ function Config({
         <label>
           Java
           <input
-            placeholder="Tự chọn Java khi để trống"
+            placeholder={tr("leave_blank_for_automatic_java")}
             value={cfg.java}
             onChange={(e) => setCfg({ ...cfg, java: e.target.value })}
           />
@@ -634,7 +637,7 @@ function Config({
         <div className="grid grid-cols-3 gap-4">
           {(["ram", "width", "height"] as const).map((k, n) => (
             <label key={k}>
-              {["RAM tối đa (MiB)", "Chiều rộng", "Chiều cao"][n]}
+              {[tr("max_ram_mib"), tr("width"), tr("height")][n]}
               <input
                 type="number"
                 min={[1024, 640, 360][n]}
@@ -655,34 +658,33 @@ function Config({
             disabled={busy}
             onClick={() => run("save", cfg, true)}
           >
-            Lưu cài đặt
+            {tr("save_settings")}
           </button>
-          <button onClick={() => run("check")}>Kiểm tra thư viện</button>
+          <button onClick={() => run("check")}>{tr("check_library")}</button>
         </div>
       </div>
       <div className="panel">
         <div className="line">
-          <h3>Nhật ký</h3>
+          <h3>{tr("logs")}</h3>
           <button onClick={() => run("folder", { dir: "logs" })}>
-            Log Java
+            {tr("java_log")}
           </button>
           <button onClick={() => run("folder", { dir: "crash-reports" })}>
-            Crash reports
+            {tr("crash_reports")}
           </button>
-          <Icon label="Làm mới log" onClick={() => setTick(tick + 1)}>
+          <Icon label={tr("refresh_log")} onClick={() => setTick(tick + 1)}>
             <RefreshCw />
           </Icon>
         </div>
         <Switch
-          label="Theo dõi console"
+          label={tr("follow_console")}
           on={live}
           onChange={() => setLive(!live)}
         />
         <pre ref={pre}>
           {live
-            ? logs.log || "Chưa có log Java"
-            : logs.alerts.join("\n") ||
-              "Không thấy lỗi trong phần cuối latest.log."}
+            ? logs.log || tr("no_java_log_yet")
+            : logs.alerts.join("\n") || tr("no_errors_at_the_end_of")}
         </pre>
       </div>
     </>
@@ -725,7 +727,7 @@ function Files({ page, i, run, notify, go, busy, play, lib, profile }: Props) {
       <div className="line">
         <button onClick={() => go("mods")}>
           <ChevronLeft />
-          Về mod
+          {tr("back_to_mods")}
         </button>
         <div className="flex-1" />
         {["shaderpacks", "resourcepacks"].includes(page) && (
@@ -735,25 +737,26 @@ function Files({ page, i, run, notify, go, busy, play, lib, profile }: Props) {
               run("local", { kind: page === "shaderpacks" ? 3 : 2 }, true)
             }
           >
-            Thêm ZIP
+            {tr("add_zip")}
           </button>
         )}
         <button onClick={() => run("folder", { dir: page })}>
           <FolderOpen />
-          Mở thư mục
+          {tr("open_folder")}
         </button>
       </div>
       {["shaderpacks", "resourcepacks"].includes(page) && (
         <p>
-          Tạm ẩn đổi đuôi ZIP thành .disabled. Sau khi khôi phục, chọn gói trong
-          game.
+          {tr("hiding_appends_disabled_to_the_zip")}
           {page === "shaderpacks" && (
-            <button onClick={() => go("Hiệu năng")}>Thiết lập Iris</button>
+            <button onClick={() => go("performance")}>
+              {tr("iris_settings")}
+            </button>
           )}
         </p>
       )}
       {files?.length === 0 && (
-        <div className="empty">Thư mục này đang trống.</div>
+        <div className="empty">{tr("this_folder_is_empty")}</div>
       )}
       {files?.map((f) => (
         <div className="line panel" key={f.name}>
@@ -772,7 +775,7 @@ function Files({ page, i, run, notify, go, busy, play, lib, profile }: Props) {
                 disabled={busy}
                 onClick={() => run("pack", { file: f.name, dir: page }, true)}
               >
-                {f.name.endsWith(".disabled") ? "Khôi phục" : "Tạm ẩn"}
+                {f.name.endsWith(".disabled") ? tr("restore") : tr("hide")}
               </button>
             )}
           {f.world && (
@@ -780,17 +783,17 @@ function Files({ page, i, run, notify, go, busy, play, lib, profile }: Props) {
               disabled={busy || (!lib.profiles.length && profile !== -1)}
               onClick={() => play(i.id, { world: f.name })}
             >
-              Vào thế giới
+              {tr("enter_world")}
             </button>
           )}
           {f.world && (
             <button onClick={() => run("world", { file: f.name })}>
-              Sao lưu ZIP
+              {tr("back_up_zip")}
             </button>
           )}
           {!f.folder && ["shaderpacks", "resourcepacks"].includes(page) && (
             <button
-              title="Đối chiếu SHA-512 với Modrinth"
+              title={tr("verify_sha_512_with_modrinth")}
               onClick={async () => {
                 try {
                   const project_id = await call("identify", i.id, {
@@ -803,17 +806,17 @@ function Files({ page, i, run, notify, go, busy, play, lib, profile }: Props) {
                     dir: page,
                     title: f.name,
                   });
-                  go("Khám phá");
+                  go("discover");
                 } catch (e) {
                   notify(String(e));
                 }
               }}
             >
-              Chi tiết
+              {tr("details")}
             </button>
           )}
           <button onClick={() => run("view", { file: f.name, dir: page })}>
-            Xem
+            {tr("view")}
           </button>
         </div>
       ))}
@@ -824,9 +827,9 @@ export default function Pages(p: Props) {
   const Page =
     (
       {
-        "Khám phá": Browser,
-        "Cài đặt": Config,
-        "Hiệu năng": Tuning,
+        discover: Browser,
+        settings: Config,
+        performance: Tuning,
       } as Record<string, typeof Browser>
     )[p.page] ?? Files;
   return (

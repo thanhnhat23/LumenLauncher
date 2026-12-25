@@ -16,9 +16,9 @@ pub fn status(game: &Path) -> Value {
 fn changed(s: &str, enabled: bool) -> R<String> {
     let old = value(s, "enableShaders")
         .filter(|x| matches!(*x, "true" | "false"))
-        .ok_or("Không đọc được trạng thái Iris.")?;
+        .ok_or(crate::i18n::text("cannot_read_iris_status"))?;
     if old == enabled.to_string() {
-        return Err("Trạng thái Iris đã thay đổi, hãy tải lại.".into());
+        return Err(crate::i18n::text("iris_status_changed_refresh").into());
     }
     Ok(s.split_inclusive('\n')
         .map(|line| {
@@ -43,9 +43,9 @@ pub fn toggle(game: &Path, enabled: bool) -> R<String> {
     fs::write(folder.join("iris.properties.bak"), s).map_err(err)?;
     fs::rename(tmp, path).map_err(err)?;
     Ok(if enabled {
-        "Đã bật shader Iris"
+        crate::i18n::text("iris_shaders_enabled")
     } else {
-        "Đã tắt shader Iris"
+        crate::i18n::text("iris_shaders_disabled")
     }
     .into())
 }

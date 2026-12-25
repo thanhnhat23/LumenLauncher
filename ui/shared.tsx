@@ -1,3 +1,4 @@
+import { tr } from "./i18n";
 import { type ReactNode } from "react";
 import { X, ChevronDown, Check } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "./components/dialog";
@@ -35,7 +36,7 @@ export function Modal({
             <DialogTitle>{title}</DialogTitle>
             <button
               className="icon"
-              aria-label="Đóng hộp thoại"
+              aria-label={tr("close_dialog")}
               onClick={close}
             >
               <X />
@@ -84,10 +85,10 @@ export function Switch({
   );
 }
 const states: Record<string, string> = {
-  all: "Tất cả",
-  on: "Đang bật",
-  off: "Đã tắt",
-  error: "Có lỗi",
+  all: tr("all"),
+  on: tr("enabled"),
+  off: tr("disabled"),
+  error: tr("errors"),
 };
 export function Filter({
   value,
@@ -99,7 +100,7 @@ export function Filter({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button aria-label="Trạng thái mod">
+        <button aria-label={tr("mod_status")}>
           {states[value]}
           <ChevronDown />
         </button>

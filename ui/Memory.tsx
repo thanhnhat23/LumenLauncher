@@ -1,3 +1,4 @@
+import { tr, locale } from "./i18n";
 import { useState, useEffect } from "react";
 import { call, type Screen } from "./api";
 import { Switch } from "./shared";
@@ -34,23 +35,14 @@ export function MemoryOptions({
   return (
     <section className="jvm-options">
       <Switch
-        label="Tự tối ưu JVM theo phiên chơi"
+        label={tr("tune_jvm_from_play_sessions")}
         on={value.adaptive}
         onChange={() => change({ adaptive: !value.adaptive })}
       />
-      <p>
-        Java 9 trở lên. RAM đã đặt là giới hạn trên. Lumen xét RAM trống, số
-        luồng CPU và hai phiên gần nhất. Cần ít nhất 60 giây và 5 lần đo heap
-        sau GC mỗi phiên.
-      </p>
-      {value.adaptive && (
-        <p>
-          Tự ghi GC cục bộ. Với Java 25 trở lên, Lumen thử header gọn khi dùng
-          G1. Tắt tự tối ưu để quay về cấu hình thủ công.
-        </p>
-      )}
+      <p>{tr("java_9_uses_your_ram_cap")}</p>
+      {value.adaptive && <p>{tr("logs_gc_locally_and_tests_compact")}</p>}
       <div className="line">
-        <strong>Thu gom bộ nhớ</strong>
+        <strong>{tr("garbage_collector")}</strong>
         <div className="tone-row">
           {["auto", "G1", "ZGC"].map((gc) => (
             <button
@@ -58,40 +50,34 @@ export function MemoryOptions({
               aria-pressed={value.gc === gc}
               onClick={() => change({ gc })}
             >
-              {gc === "auto" ? "Tự động" : gc}
+              {gc === "auto" ? tr("automatic") : gc}
             </button>
           ))}
         </div>
       </div>
       <p>
         {value.gc === "ZGC"
-          ? "Java 17 trở lên. Có thể giảm thời gian dừng GC, đổi lại có thể cần thêm CPU và RAM."
+          ? tr("java_17_shorter_gc_pauses_may")
           : value.gc === "G1"
-            ? "G1 cân bằng tốc độ xử lý và thời gian dừng."
+            ? tr("g1_balances_throughput_and_pause_times")
             : value.adaptive
-              ? "Ưu tiên G1 từ Java 17 khi có ít nhất 4 luồng CPU."
-              : "JVM tự chọn bộ thu gom bộ nhớ."}
+              ? tr("prefers_g1_on_java_17_with")
+              : tr("the_jvm_selects_the_collector")}
       </p>
       {!value.adaptive && (
         <>
           <Switch
-            label="Header đối tượng gọn"
+            label={tr("compact_object_headers")}
             on={value.compact}
             onChange={() => change({ compact: !value.compact })}
           />
-          <p>
-            Thử trên Java 25 trở lên. Có thể tiết kiệm heap cho một số kiểu đối
-            tượng. Lumen kiểm tra hỗ trợ trước khi chơi.
-          </p>
+          <p>{tr("try_on_java_25_may_reduce")}</p>
           <Switch
-            label="Ghi thời gian dừng GC"
+            label={tr("log_gc_pauses")}
             on={value.gcLog}
             onChange={() => change({ gcLog: !value.gcLog })}
           />
-          <p>
-            Java 9 trở lên. Xem hai phiên gần nhất ở Hiệu năng. Ghi cục bộ, tối
-            đa ba phiên, không cần cài mod.
-          </p>
+          <p>{tr("java_9_stores_up_to_three")}</p>
         </>
       )}
     </section>
@@ -124,30 +110,27 @@ export function HistoryGC({
     <div className="panel jvm-options">
       <div className="line">
         <h3>
-          <Activity /> Bộ nhớ Java
+          <Activity /> {tr("java_memory")}
         </h3>
         <button disabled={busy} onClick={() => run("probeJava")}>
-          Kiểm tra JVM
+          {tr("check_jvm")}
         </button>
       </div>
       <p>
-        {i.adaptive ? "Tự tối ưu · tối đa " : ""}
-        {i.ram} MiB · {i.gc && i.gc !== "auto" ? i.gc : "GC tự động"} ·{" "}
+        {i.adaptive ? tr("adaptive_up_to") : ""}
+        {i.ram} MiB · {i.gc && i.gc !== "auto" ? i.gc : tr("automatic_gc")} ·{" "}
         {i.adaptive
-          ? "Kiểm tra JVM để xem dự kiến"
+          ? tr("check_jvm_for_estimates")
           : i.compact
-            ? "Yêu cầu header gọn"
-            : "Header mặc định"}
+            ? tr("compact_headers_requested")
+            : tr("default_headers")}
       </p>
-      <p>
-        Kiểm tra cấu hình đã lưu mà không mở Minecraft. Lumen có thể tải Java
-        tương thích nếu máy còn thiếu.
-      </p>
+      <p>{tr("check_saved_settings_without_launching_minecraft")}</p>
       <div className="line">
-        <strong>Hai phiên ghi GC gần nhất</strong>
+        <strong>{tr("last_two_gc_sessions")}</strong>
         <button onClick={() => reload((t) => t + 1)}>
           <RefreshCw />
-          Đọc lại
+          {tr("refresh")}
         </button>
       </div>
       {error ? (
@@ -157,23 +140,27 @@ export function HistoryGC({
           <div className="gc-pair">
             {data.map((r) => (
               <div key={r.stamp}>
-                <strong>{new Date(r.stamp).toLocaleString("vi-VN")}</strong>
+                <strong>{new Date(r.stamp).toLocaleString(locale)}</strong>
                 <p>
                   MC {r.version} · Java {r.java} · {r.gc} · {r.ram} MiB
                 </p>
                 <p>
-                  {r.adaptive && "Tự tối ưu · "}
-                  {r.live != null && `Heap sau GC cao nhất ${r.live} MiB · `}
-                  {r.compact ? "Header gọn" : "Header mặc định"} · Mốc log cuối{" "}
-                  {Math.round(r.last)} giây
+                  {r.adaptive && tr("adaptive")}
+                  {r.live != null &&
+                    `${tr("peak_post_gc_heap")}${r.live} MiB · `}
+                  {r.compact ? tr("compact_headers") : tr("default_headers")}{" "}
+                  {tr("last_log_at")} {Math.round(r.last)} {tr("seconds")}
                 </p>
                 {[
-                  ["Số lần dừng", r.count],
-                  ["Tổng thời gian", r.total.toFixed(2) + " ms"],
-                  ["Dài nhất", r.max == null ? "—" : r.max.toFixed(2) + " ms"],
+                  [tr("pauses"), r.count],
+                  [tr("total_time"), r.total.toFixed(2) + " ms"],
+                  [
+                    tr("longest"),
+                    r.max == null ? "—" : r.max.toFixed(2) + " ms",
+                  ],
                   [
                     "P95",
-                    r.p95 == null ? "< 20 mẫu" : r.p95.toFixed(2) + " ms",
+                    r.p95 == null ? tr("20_samples") : r.p95.toFixed(2) + " ms",
                   ],
                 ].map(([k, v]) => (
                   <div className="line" key={k}>
@@ -182,24 +169,23 @@ export function HistoryGC({
                   </div>
                 ))}
                 {r.partial && (
-                  <small>Log đã xoay vòng. Chỉ thống kê phần mới nhất.</small>
+                  <small>{tr("log_rotated_only_the_latest_segment")}</small>
                 )}
               </div>
             ))}
           </div>
-          <p>
-            Đo các lần JVM tạm dừng để thu gom bộ nhớ, bao gồm lúc khởi động. So
-            sánh cùng thế giới, đường đi và thời lượng. Chỉ số này không đo FPS.
-          </p>
+          <p>{tr("measures_gc_pauses_including_startup_compare")}</p>
         </>
       ) : (
         <p>
           {i.adaptive || i.gcLog
-            ? "Hãy chơi bằng hồ sơ chính rồi quay lại sau khi thoát game."
-            : "Bật ghi GC trong Cài đặt để so sánh cấu hình mà không cài mod."}
+            ? tr("play_with_your_main_profile_and")
+            : tr("enable_gc_logging_in_settings_to")}
         </p>
       )}
-      <button onClick={() => go("Cài đặt")}>Điều chỉnh Java và RAM</button>
+      <button onClick={() => go("settings")}>
+        {tr("adjust_java_and_ram")}
+      </button>
     </div>
   );
 }

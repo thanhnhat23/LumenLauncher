@@ -1,5 +1,4 @@
 import { memo, useEffect, useRef } from "react";
-// Port of the procedural Lumen 0.3 banner, redrawn only when its size changes.
 export const Scenery = memo(function Scenery() {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {

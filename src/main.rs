@@ -4,6 +4,7 @@ mod catalog;
 mod content;
 mod details;
 mod engine;
+mod i18n;
 mod iris;
 mod jvm;
 mod library;
@@ -57,13 +58,13 @@ fn child(parent: &Path, n: &str) -> R<PathBuf> {
     let p = entries(parent)
         .into_iter()
         .find(|p| name(p) == n)
-        .ok_or("Mục không còn tồn tại. Hãy làm mới.")?;
+        .ok_or(crate::i18n::text("item_no_longer_exists_refresh"))?;
     if !p
         .canonicalize()
         .map_err(err)?
         .starts_with(parent.canonicalize().map_err(err)?)
     {
-        return Err("Đường dẫn ngoài thư mục.".into());
+        return Err(crate::i18n::text("path_outside_folder").into());
     }
     Ok(p)
 }
@@ -134,7 +135,11 @@ fn dispatch(op: &str, id: &str, a: &Value) -> R<Value> {
             | "store"
             | "version"
     ) {
-        Some(WRITE.try_lock().map_err(|_| "Có tác vụ đang chạy.")?)
+        Some(
+            WRITE
+                .try_lock()
+                .map_err(|_| crate::i18n::text("task_in_progress"))?,
+        )
     } else {
         None
     };
@@ -143,7 +148,7 @@ fn dispatch(op: &str, id: &str, a: &Value) -> R<Value> {
     let file = s("file");
     let kind = n("kind");
     if kind > 3 {
-        return Err("Loại không hợp lệ".into());
+        return Err(crate::i18n::text("invalid_type").into());
     }
     let msg = |result: R<String>| result.map(Value::String);
     match op {
@@ -162,7 +167,7 @@ fn dispatch(op: &str, id: &str, a: &Value) -> R<Value> {
             let url = match s("site") {
                 "Modrinth" => "https://modrinth.com/modpacks",
                 "CurseForge" => "https://www.curseforge.com/minecraft/modpacks",
-                _ => return Err("Nguồn không hợp lệ".into()),
+                _ => return Err(crate::i18n::text("invalid_source").into()),
             };
             std::process::Command::new("explorer.exe")
                 .arg(url)
@@ -195,7 +200,7 @@ fn dispatch(op: &str, id: &str, a: &Value) -> R<Value> {
                     "https://www.curseforge.com/projects/{}",
                     s("project").parse::<u64>().map_err(err)?
                 ),
-                _ => return Err("Trang không hợp lệ".into()),
+                _ => return Err(crate::i18n::text("invalid_page").into()),
             };
             std::process::Command::new("explorer.exe")
                 .arg(url)
@@ -209,20 +214,21 @@ fn dispatch(op: &str, id: &str, a: &Value) -> R<Value> {
         "packPreview" => return packs::preview(s("site"), s("pack"), s("release")),
         "packProgress" => return Ok(packs::progress(a["cancel"] == true)),
         "create" | "import" | "installPack" => {
-            let out = if op == "installPack" {
+            let instance_id = if op == "installPack" {
                 packs::install(s("site"), s("pack"), s("release"), s("name").trim())?
             } else if op == "create" {
                 actions::create(s("name").trim(), s("version"), s("loader"), s("build"))?
             } else {
                 actions::import(file.trim().trim_matches('"'))?
             };
+            let out = crate::i18n::render("added", &[&(instance_id)]);
             if !s("group").trim().is_empty() {
-                if let Some(inst) = discover(&root())
-                    .iter()
-                    .find(|x| Some(x.id.as_str()) == out.strip_prefix("Đã thêm "))
-                {
+                if let Some(inst) = discover(&root()).iter().find(|x| x.id == instance_id) {
                     if let Err(e) = workspace::save(inst, "group", &json!(s("group").trim())) {
-                        return Ok(json!(format!("{out} • Không lưu được nhóm: {e}")));
+                        return Ok(json!(crate::i18n::render(
+                            "out_cannot_save_group_e",
+                            &[&(out), &(e)]
+                        )));
                     }
                 }
             }
@@ -240,13 +246,15 @@ fn dispatch(op: &str, id: &str, a: &Value) -> R<Value> {
         }
         "profile" => {
             return msg(offline::save(
-                offline::load().get(n("index")).ok_or("Thiếu hồ sơ")?,
+                offline::load()
+                    .get(n("index"))
+                    .ok_or(crate::i18n::text("missing_profile"))?,
             ));
         }
         "web" => {
             let project = s("project");
             if project.is_empty() || !project.chars().all(|c| c.is_ascii_alphanumeric()) {
-                return Err("ID lỗi".into());
+                return Err(crate::i18n::text("invalid_id").into());
             }
             std::process::Command::new("explorer.exe")
                 .arg(format!("https://modrinth.com/project/{project}"))
@@ -259,14 +267,14 @@ fn dispatch(op: &str, id: &str, a: &Value) -> R<Value> {
     let i = discover(&root())
         .into_iter()
         .find(|x| x.id == id)
-        .ok_or("Không tìm thấy instance.")?;
+        .ok_or(crate::i18n::text("instance_not_found"))?;
     let dir = match s("dir") {
         "mods" | "saves" | "resourcepacks" | "screenshots" | "shaderpacks" | "crash-reports" => {
             i.game.join(s("dir"))
         }
         "logs" => engine::home().join("logs"),
         "" => i.game.clone(),
-        _ => return Err("Thư mục không hợp lệ".into()),
+        _ => return Err(crate::i18n::text("invalid_folder").into()),
     };
     match op{
  "mods"=>Ok(mods(&i)),
@@ -288,8 +296,8 @@ fn dispatch(op: &str, id: &str, a: &Value) -> R<Value> {
  "skin"=>msg(content::skin(&i,n("index"),s("url"))),
  "skinMod" if i.ver=="26.2"&&i.loader.starts_with("Fabric")=>{
  let mods=scan(&i.game);
- if !mods.iter().any(|m|m.active&&m.id=="fabric-api"){return Err("Cần bật Fabric API từ 0.152.0+26.2".into())}
- let v=actions::releases(&i,0,"dUHrybXD")?.into_iter().find(|v|v["url"].as_str().is_some_and(|s|s.contains("/riGLfNTT/"))).ok_or("Không tìm thấy OfflineSkins cho 26.2")?;
+ if !mods.iter().any(|m|m.active&&m.id=="fabric-api"){return Err(crate::i18n::text("enable_fabric_api_0_152_0").into())}
+ let v=actions::releases(&i,0,"dUHrybXD")?.into_iter().find(|v|v["url"].as_str().is_some_and(|s|s.contains("/riGLfNTT/"))).ok_or(crate::i18n::text("offlineskins_for_26_2_not_found"))?;
  msg(actions::install(&i,0,&v))},
  "files"=>Ok(Value::Array(entries(&dir).iter().rev().filter(|p|!name(p).ends_with(".part")).map(|p|json!({"name":name(p),"folder":p.is_dir(),"world":p.join("level.dat").is_file()})).collect())),
  "thumb"=>Ok(json!(thumbnail(&child(&i.game.join("screenshots"),file)?))),
@@ -297,43 +305,46 @@ fn dispatch(op: &str, id: &str, a: &Value) -> R<Value> {
  "view"=>{let p=child(&dir,file)?;msg(if p.is_dir(){open(&p)}else{actions::view(&p)})},
  "world"=>msg(actions::backup_world(&child(&i.game.join("saves"),file)?)),
  "export"|"duplicate"|"template"=>msg(actions::export(&i,op!="export",op=="template")),
- "archive"=>msg(actions::move_instance(i.game.parent().ok_or("Thiếu thư mục")?,false)),
- "play"=>{let online=if a["online"]==true{Some(login::current()?)}else{None};let profiles=offline::load();let profile=online.as_ref().map(|x|&x.0).or_else(||profiles.get(n("index")));if profile.is_none()&&a["demo"]!=true{return Err("Chọn hồ sơ offline trước khi chơi.".into())}
- if s("server").starts_with('-')||s("server").chars().any(char::is_whitespace){return Err("Địa chỉ máy chủ không hợp lệ.".into())}
- let world=s("world");if !world.is_empty()&&(!child(&i.game.join("saves"),world)?.join("level.dat").is_file()||world.starts_with('-')||profile.is_none()){return Err("Không mở được world này.".into())}
- if workspace::running(None)?.is_string(){return Err("Minecraft đang chạy".into())}
+ "archive"=>msg(actions::move_instance(i.game.parent().ok_or(crate::i18n::text("missing_folder"))?,false)),
+ "play"=>{let online=if a["online"]==true{Some(login::current()?)}else{None};let profiles=offline::load();let profile=online.as_ref().map(|x|&x.0).or_else(||profiles.get(n("index")));if profile.is_none()&&a["demo"]!=true{return Err(crate::i18n::text("choose_an_offline_profile_before_playing").into())}
+ if s("server").starts_with('-')||s("server").chars().any(char::is_whitespace){return Err(crate::i18n::text("invalid_server_address").into())}
+ let world=s("world");if !world.is_empty()&&(!child(&i.game.join("saves"),world)?.join("level.dat").is_file()||world.starts_with('-')||profile.is_none()){return Err(crate::i18n::text("cannot_open_this_world").into())}
+ if workspace::running(None)?.is_string(){return Err(crate::i18n::text("minecraft_is_running").into())}
  msg(engine::run(&i,profile,if world.is_empty(){s("server")}else{world},if world.is_empty(){"play"}else{"world"},online.as_ref().map(|x|x.1.as_str())))},
  "check"=>msg(engine::run(&i,None,"","check",None)),
  "save"=>{
  let java=Path::new(s("java"));
- if !s("java").is_empty()&&(!java.is_absolute()||!java.is_file()||!matches!(name(java).to_ascii_lowercase().as_str(),"javaw.exe"|"java.exe")){return Err("Chọn javaw.exe hoặc java.exe.".into())}
- if s("name").trim().is_empty()||!(1024..=32768).contains(&n("ram"))||!(640..=7680).contains(&n("width"))||!(360..=4320).contains(&n("height")){return Err("Kiểm tra tên, RAM và độ phân giải.".into())}
+ if !s("java").is_empty()&&(!java.is_absolute()||!java.is_file()||!matches!(name(java).to_ascii_lowercase().as_str(),"javaw.exe"|"java.exe")){return Err(crate::i18n::text("choose_javaw_exe_or_java_exe").into())}
+ if s("name").trim().is_empty()||!(1024..=32768).contains(&n("ram"))||!(640..=7680).contains(&n("width"))||!(360..=4320).contains(&n("height")){return Err(crate::i18n::text("check_name_ram_and_resolution").into())}
  let path=engine::settings(&i);let tmp=path.with_extension("json.part");
  fs::write(&tmp,json!({"name":s("name").trim(),"java":java,"gc":s("gc"),"adaptive":a["adaptive"]==true,"gcLog":a["gcLog"]==true,"compact":a["compact"]==true,"ram":n("ram"),"width":n("width"),"height":n("height")}).to_string()).map_err(err)?;
- fs::rename(tmp,path).map_err(err)?;Ok(json!("Đã lưu cài đặt."))},
+ fs::rename(tmp,path).map_err(err)?;Ok(json!(crate::i18n::text("settings_saved")))},
  "diagnostics"=>Ok(json!({"alerts":alerts(&i.game),"log":console(&i)})),
- "iris"=>msg(iris::toggle(&i.game,a["enabled"].as_bool().ok_or("Thiếu trạng thái")?)), "performance"=>Ok(json!({"iris":iris::status(&i.game),"current":values(&read(&i.game.join("options.txt"))),"profiles":PROFILES,"stats":read(&i.game.join("lumen-frames.txt")).chars().take(160).collect::<String>()})),
+ "iris"=>msg(iris::toggle(&i.game,a["enabled"].as_bool().ok_or(crate::i18n::text("missing_status"))?)), "performance"=>Ok(json!({"iris":iris::status(&i.game),"current":values(&read(&i.game.join("options.txt"))),"profiles":PROFILES,"stats":read(&i.game.join("lumen-frames.txt")).chars().take(160).collect::<String>()})),
  "optimize" if n("profile")<=2=>msg(optimize(&i.game,n("profile"))),
  "meter"=>msg(install_meter(&i)),
  "identify" if matches!(s("dir"),"mods"|"resourcepacks"|"shaderpacks")=>details::identify(&child(&dir,file)?),
  "sha"=>msg(digest(&child(&i.game.join("mods"),file)?)),
- "toggle"=>msg(toggle(&scan(&i.game).into_iter().find(|m|name(&m.file)==file).ok_or("Mod đã thay đổi.")?)),
+ "toggle"=>msg(toggle(&scan(&i.game).into_iter().find(|m|name(&m.file)==file).ok_or(crate::i18n::text("mod_changed"))?)),
  "search" if s("source")=="curse"=>Ok(Value::Array(content::curse(&i,kind,s("query"),"")?)),
  "search"=>Ok(Value::Array(actions::search(&i,kind,s("query"))?)),
  "releases"|"updates"=>{
  let files=if op=="updates"{actions::updates(&i,&scan(&i.game))?}else if s("source")=="curse" && !s("project").is_empty(){content::curse(&i,kind,"",s("project"))?}else{actions::releases(&i,kind,s("project"))?};
  let mut cache=CATALOG.lock().map_err(err)?;cache.clear();for f in &files{cache.push((i.id.clone(),kind,f.clone()))}Ok(Value::Array(files))},
  "install"|"update"=>{
- let f=CATALOG.lock().map_err(err)?.iter().find(|(key,k,v)|key==id&&*k==kind&&!s("hash").is_empty()&&(v["hashes"]["sha512"]==s("hash")||v["hashes"]["sha1"]==s("hash"))&&v.get("old").is_some()==(op=="update")).map(|x|x.2.clone()).ok_or("Hãy tải lại danh sách phiên bản.")?;
+ let f=CATALOG.lock().map_err(err)?.iter().find(|(key,k,v)|key==id&&*k==kind&&!s("hash").is_empty()&&(v["hashes"]["sha512"]==s("hash")||v["hashes"]["sha1"]==s("hash"))&&v.get("old").is_some()==(op=="update")).map(|x|x.2.clone()).ok_or(crate::i18n::text("refresh_the_version_list"))?;
  msg(if op=="update"{actions::upgrade(&i,&f)}else{actions::install(&i,kind,&f)})},
- _=>Err("Tác vụ không hỗ trợ".into())
+ _=>Err(crate::i18n::text("unsupported_action").into())
  }
 }
 #[tauri::command]
-async fn request(op: String, id: String, args: Value) -> R<Value> {
-    tauri::async_runtime::spawn_blocking(move || dispatch(&op, &id, &args))
-        .await
-        .map_err(err)?
+async fn request(op: String, id: String, args: Value, locale: Option<String>) -> R<Value> {
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::i18n::set(locale.as_deref().unwrap_or("en"));
+        dispatch(&op, &id, &args)
+    })
+    .await
+    .map_err(err)?
 }
 fn main() {
     let args: Vec<_> = std::env::args().collect();

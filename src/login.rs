@@ -28,18 +28,18 @@ fn agent() -> ureq::Agent {
 fn response(r: Result<ureq::Response, ureq::Error>, stage: &str) -> R<Value> {
     r.map_err(|e| match e {
         ureq::Error::Status(n, _) => {
-            format!("{stage} • HTTP {n}. Kiểm tra quyền ứng dụng, hồ sơ Xbox và bản quyền Java.")
+            crate::i18n::render("stage_http_n_check_app_permissions", &[&(stage), &(n)])
         }
-        _ => format!("{stage} • Không kết nối được."),
+        _ => crate::i18n::render("stage_connection_failed", &[&(stage)]),
     })?
     .into_json()
-    .map_err(|_| format!("{stage} • Phản hồi lỗi"))
+    .map_err(|_| crate::i18n::render("stage_invalid_response", &[&(stage)]))
 }
 fn field<'a>(v: &'a Value, key: &str) -> R<&'a str> {
     v[key]
         .as_str()
         .filter(|s| !s.is_empty())
-        .ok_or_else(|| format!("Thiếu trường {key}"))
+        .ok_or_else(|| crate::i18n::render("missing_field_key", &[&(key)]))
 }
 pub fn begin(client: &str) -> R<Value> {
     if client.len() != 36
@@ -51,7 +51,7 @@ pub fn begin(client: &str) -> R<Value> {
             }
         })
     {
-        return Err("Điền Application ID hợp lệ của ứng dụng Microsoft dành cho Lumen.".into());
+        return Err(crate::i18n::text("enter_a_valid_microsoft_application_id").into());
     }
     let v = response(
         agent()
@@ -71,10 +71,14 @@ pub fn begin(client: &str) -> R<Value> {
     Ok(json!({"code":field(&v,"user_code")?}))
 }
 pub fn poll() -> R<Value> {
-    let mut lock = DEVICE.try_lock().map_err(|_| "Đang xử lý đăng nhập")?;
-    let d = lock.as_mut().ok_or("Hãy yêu cầu mã mới")?;
+    let mut lock = DEVICE
+        .try_lock()
+        .map_err(|_| crate::i18n::text("signing_in"))?;
+    let d = lock
+        .as_mut()
+        .ok_or(crate::i18n::text("request_a_new_code"))?;
     if Instant::now() >= d.until {
-        return Err("Mã đã hết hạn".into());
+        return Err(crate::i18n::text("code_expired").into());
     }
     if Instant::now() < d.next {
         return Ok(Value::Null);
@@ -92,7 +96,7 @@ pub fn poll() -> R<Value> {
             match v["error"].as_str() {
                 Some("authorization_pending") => {}
                 Some("slow_down") => d.delay += 5,
-                _ => return Err("Đăng nhập bị từ chối hoặc mã đã hết hạn.".into()),
+                _ => return Err(crate::i18n::text("sign_in_denied_or_code_expired").into()),
             }
             d.next = Instant::now() + Duration::from_secs(d.delay);
             return Ok(Value::Null);
@@ -121,7 +125,7 @@ pub fn poll() -> R<Value> {
             )
         })
     }) {
-        return Err("Không xác minh được quyền sở hữu Minecraft Java.".into());
+        return Err(crate::i18n::text("cannot_verify_minecraft_java_ownership").into());
     }
     let p = get("minecraft/profile")?;
     let name = field(&p, "name")?.to_owned();
@@ -152,5 +156,5 @@ pub fn current() -> R<(Profile, String)> {
         return Ok((v.profile.clone(), v.token.clone()));
     }
     *m = None;
-    Err("Đăng nhập lại Microsoft để tiếp tục.".into())
+    Err(crate::i18n::text("sign_in_to_microsoft_again").into())
 }

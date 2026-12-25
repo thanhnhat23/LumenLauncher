@@ -65,13 +65,13 @@ fn independent_data() {
 }
 pub fn open(p: &Path) -> R<String> {
     if !p.is_dir() {
-        return Err("Thư mục chưa tồn tại.".into());
+        return Err(crate::i18n::text("folder_does_not_exist").into());
     }
     Command::new("explorer.exe")
         .arg(p)
         .spawn()
         .map_err(|e| e.to_string())?;
-    Ok("Đã mở thư mục.".into())
+    Ok(crate::i18n::text("folder_opened").into())
 }
 pub fn entries(p: &Path) -> Vec<PathBuf> {
     let mut v: Vec<_> = fs::read_dir(p)
@@ -191,7 +191,6 @@ fn metadata(reader: impl Read) -> Result<Value, serde_json::Error> {
     if reader.take(1024 * 1024).read_to_string(&mut buf).is_err() {
         return serde_json::from_str("");
     }
-    // Some Fabric metadata contains raw newlines in descriptions.
     let mut quoted = false;
     let mut escaped = false;
     let cleaned: String = buf
@@ -283,7 +282,7 @@ pub fn scan(game: &Path) -> Vec<Mod> {
                 }
             }
         } else {
-            m.warning = "Không đọc được JAR".into()
+            m.warning = crate::i18n::text("cannot_read_jar").into()
         }
         mods.push(m)
     }
@@ -295,7 +294,7 @@ pub fn scan(game: &Path) -> Vec<Mod> {
     }
     for m in &mut mods {
         if m.active && ids.get(&m.id).copied().unwrap_or(0) > 1 {
-            m.warning = "Trùng ID".into()
+            m.warning = crate::i18n::text("duplicate_id").into()
         }
     }
     mods.sort_by_key(|m| (m.warning.is_empty(), m.title.to_lowercase()));
@@ -308,14 +307,14 @@ pub fn idle() -> R<()> {
         .output()
         .map_err(|e| e.to_string())?;
     if !out.status.success() {
-        return Err("Không kiểm tra được trạng thái Java.".into());
+        return Err(crate::i18n::text("cannot_check_java_status").into());
     }
     if String::from_utf8_lossy(&out.stdout)
         .to_ascii_lowercase()
         .lines()
         .any(|l| l.starts_with("\"javaw.exe\"") || l.starts_with("\"java.exe\""))
     {
-        return Err("Hãy đóng Minecraft và tiến trình Java trước khi sửa.".into());
+        return Err(crate::i18n::text("close_minecraft_and_java_before_editing").into());
     }
     Ok(())
 }
@@ -327,9 +326,9 @@ pub fn toggle(m: &Mod) -> R<String> {
                 .iter()
                 .any(|other| other.active && other.id == m.id)
             {
-                return Err(format!(
-                    "Đã có mod {} đang bật. Hãy tắt bản đó trước.",
-                    m.id
+                return Err(crate::i18n::render(
+                    "mod_already_enabled_disable_it_first",
+                    &[&(m.id)],
                 ));
             }
         }
@@ -341,13 +340,19 @@ pub fn toggle(m: &Mod) -> R<String> {
         n.trim_end_matches(".disabled").to_string()
     });
     if dest.exists() {
-        return Err("Đã có tệp đích, không ghi đè.".into());
+        return Err(crate::i18n::text("destination_exists_nothing_overwritten").into());
     }
     fs::rename(&m.file, dest).map_err(|e| e.to_string())?;
-    Ok(format!(
-        "Đã {} {}",
-        if m.active { "tắt" } else { "bật" },
-        m.title
+    Ok(crate::i18n::render(
+        "switched",
+        &[
+            &(if m.active {
+                crate::i18n::text("off")
+            } else {
+                crate::i18n::text("on")
+            }),
+            &(m.title),
+        ],
     ))
 }
 pub const KEYS: [&str; 5] = [
@@ -380,7 +385,7 @@ pub fn replace(s: &str, vals: &[String]) -> R<String> {
             .iter()
             .any(|x| x.is_empty() || x.contains(['\r', '\n']))
     {
-        return Err("Thiếu cấu hình tương thích.".into());
+        return Err(crate::i18n::text("missing_compatible_settings").into());
     }
     let mut seen = [0; 5];
     let mut out = String::new();
@@ -399,7 +404,7 @@ pub fn replace(s: &str, vals: &[String]) -> R<String> {
         }
     }
     if seen != [1; 5] {
-        return Err("options.txt thiếu hoặc lặp khóa. Đã giữ nguyên.".into());
+        return Err(crate::i18n::text("missing_or_duplicate_options_txt_keys").into());
     }
     Ok(out)
 }
@@ -413,13 +418,13 @@ pub fn optimize(game: &Path, profile: usize) -> R<String> {
         .rev()
         .find(|p| name(p).starts_with("options-") && name(p).ends_with(".txt"));
     let vals = if profile == 2 {
-        values(&read(&backup.ok_or("Chưa có sao lưu")?))
+        values(&read(&backup.ok_or(crate::i18n::text("no_backup_yet"))?))
     } else {
         PROFILES[profile].iter().map(|x| x.to_string()).collect()
     };
     let next = replace(&original, &vals)?;
     if next == original {
-        return Ok("Đã dùng các giá trị này.".into());
+        return Ok(crate::i18n::text("already_using_these_values").into());
     }
     let save = || -> std::io::Result<()> {
         fs::create_dir_all(&dir)?;
@@ -436,12 +441,12 @@ pub fn optimize(game: &Path, profile: usize) -> R<String> {
         t.sync_all()?;
         drop(t);
         if fs::read_to_string(&file)? != original {
-            return Err(std::io::Error::other("Cấu hình đã thay đổi"));
+            return Err(std::io::Error::other(crate::i18n::text("settings_changed")));
         }
         fs::rename(tmp, file)
     };
     save().map_err(|e| e.to_string())?;
-    Ok("Đã cập nhật 5 tùy chọn và lưu bản cũ.".into())
+    Ok(crate::i18n::text("updated_five_settings_and_saved_a").into())
 }
 pub fn digest(path: &Path) -> R<String> {
     let mut f = fs::File::open(path).map_err(|e| e.to_string())?;
@@ -535,7 +540,7 @@ mod tests {
 
 pub fn install_meter(i: &Instance) -> R<String> {
     if i.ver != "26.2" || !i.loader.starts_with("Fabric ") {
-        return Err("Chỉ hỗ trợ Minecraft 26.2 Fabric".into());
+        return Err(crate::i18n::text("requires_minecraft_26_2_fabric").into());
     }
     idle()?;
     let src = env::current_exe()
@@ -548,7 +553,7 @@ pub fn install_meter(i: &Instance) -> R<String> {
             .any(|p| name(p).to_lowercase().starts_with("lumenframes"))
         || scan(&i.game).iter().any(|m| m.id == "lumen_frames")
     {
-        return Err("Kiểm tra thư mục mods và bản LumenFrames hiện có.".into());
+        return Err(crate::i18n::text("check_mods_folder_and_existing_lumenframes").into());
     }
     let mut input = fs::File::open(src).map_err(|e| e.to_string())?;
     let dest = dir.join("LumenFrames-26.2.jar");
@@ -558,7 +563,7 @@ pub fn install_meter(i: &Instance) -> R<String> {
     t.sync_all().map_err(|e| e.to_string())?;
     drop(t);
     fs::rename(tmp, dest).map_err(|e| e.to_string())?;
-    Ok("Đã cài LumenFrames. Có thể tắt trong Quản lý mod.".into())
+    Ok(crate::i18n::text("lumenframes_installed_disable_in_manage_mods").into())
 }
 fn mod_info(
     z: &mut zip::ZipArchive<fs::File>,
@@ -611,12 +616,12 @@ pub fn compatible_mod(file: &Path, loader: &str) -> R<String> {
         Some("Quilt") => &["quilt.mod.json", "fabric.mod.json"],
         Some("NeoForge") => &["META-INF/neoforge.mods.toml", "META-INF/mods.toml"],
         Some("Forge") => &["META-INF/mods.toml", "mcmod.info"],
-        _ => return Err("Cần instance có mod loader tương thích".into()),
+        _ => return Err(crate::i18n::text("a_compatible_mod_loader_is_required").into()),
     };
     files
         .iter()
         .find_map(|f| mod_info(&mut z, f).map(|m| m.0))
-        .ok_or_else(|| format!("Không thấy metadata mod phù hợp với {loader}"))
+        .ok_or_else(|| crate::i18n::render("no_matching_mod_metadata_for_loader", &[&(loader)]))
 }
 #[test]
 fn loader_metadata() {
