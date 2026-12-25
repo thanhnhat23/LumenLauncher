@@ -358,7 +358,7 @@ function App() {
             <CircleHelp />
             <span>Trợ giúp</span>
           </button>
-          <small>v0.8</small>
+          <small>v0.8.1</small>
         </div>
       </aside>
       <header className="top" data-tauri-drag-region>

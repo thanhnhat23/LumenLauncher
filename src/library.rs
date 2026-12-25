@@ -17,12 +17,51 @@ pub fn key<'a>(s: &'a str, k: &str) -> &'a str {
         .find_map(|l| l.split_once('=').filter(|(a, _)| *a == k).map(|(_, v)| v))
         .unwrap_or("")
 }
+fn choose_root(roaming: &Path) -> PathBuf {
+    let own = roaming.join("LumenLauncher");
+    let old = roaming.join("PrismLauncher");
+    if own.exists() {
+        return own;
+    }
+    let cfg = read(&old.join("prismlauncher.cfg"));
+    let path = match key(&cfg, "InstanceDir") {
+        "" => old.join("instances"),
+        v => old.join(v),
+    };
+    if entries(&path)
+        .iter()
+        .any(|d| d.join("instance.cfg").is_file())
+    {
+        old
+    } else {
+        own
+    }
+}
 pub fn root() -> PathBuf {
-    env::var_os("LUMEN_PRISM_ROOT")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| {
-            PathBuf::from(env::var_os("APPDATA").unwrap_or_default()).join("PrismLauncher")
-        })
+    static ROOT: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+    ROOT.get_or_init(|| {
+        env::var_os("LUMEN_ROOT")
+            .or_else(|| env::var_os("LUMEN_PRISM_ROOT"))
+            .filter(|s| !s.is_empty())
+            .map(PathBuf::from)
+            .unwrap_or_else(|| {
+                choose_root(&PathBuf::from(env::var_os("APPDATA").unwrap_or_default()))
+            })
+    })
+    .clone()
+}
+#[test]
+fn independent_data() {
+    let tmp = env::temp_dir().join(uuid::Uuid::new_v4().to_string());
+    let own = tmp.join("LumenLauncher");
+    assert_eq!(choose_root(&tmp), own);
+    let ext = tmp.join("PrismLauncher/instances/old");
+    fs::create_dir_all(&ext).unwrap();
+    fs::write(ext.join("instance.cfg"), "name=Demo").unwrap();
+    assert_eq!(choose_root(&tmp), tmp.join("PrismLauncher"));
+    fs::create_dir(&own).unwrap();
+    assert_eq!(choose_root(&tmp), own);
+    fs::remove_dir_all(tmp).unwrap();
 }
 pub fn open(p: &Path) -> R<String> {
     if !p.is_dir() {

@@ -1,3 +1,4 @@
+import { HistoryGC, MemoryOptions } from "./Memory";
 import { ProjectPage } from "./Project";
 import { Create } from "./Create";
 import { useEffect, useState, useRef, type ReactNode } from "react";
@@ -376,7 +377,7 @@ function Browser({ i, run, notify, busy, go }: Props) {
     </>
   );
 }
-function Tuning({ i, run, mods, notify, closePref, busy }: Props) {
+function Tuning({ i, go, run, mods, notify, closePref, busy }: Props) {
   const [perf, setPerf] = useState<Perf>(),
     [choice, setChoice] = useState<number>();
   useEffect(() => {
@@ -398,6 +399,7 @@ function Tuning({ i, run, mods, notify, closePref, busy }: Props) {
   return (
     <>
       <h2>Hiệu năng</h2>
+      <HistoryGC i={i} run={run} go={go} busy={busy} />
       <div className="panel">
         {closePref}
         <p>
@@ -544,7 +546,10 @@ function Config({
 }: Props) {
   const [cfg, setCfg] = useState({
       name: i.name,
-      java: i.java,
+      java: i.autoJava ? "" : i.java,
+      gc: i.gc || "auto",
+      gcLog: !!i.gcLog,
+      compact: !!i.compact,
       ram: i.ram,
       width: i.width,
       height: i.height,
@@ -586,6 +591,27 @@ function Config({
           <button onClick={openAccount}>Tài khoản và skin</button>
         </div>
         {closePref}
+        <div className="line">
+          <strong>Màu giao diện</strong>
+          <div className="tone-row">
+            {[
+              ["mint", "Bạc hà"],
+              ["ice", "Băng"],
+              ["sand", "Hổ phách"],
+            ].map(([id, label]) => (
+              <button
+                key={id}
+                data-tone={id}
+                onClick={() => {
+                  document.documentElement.dataset.theme = id;
+                  localStorage.lumenTheme = id;
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
       </section>
       <div className="panel">
         <h3>Instance · {i.id}</h3>
@@ -599,6 +625,7 @@ function Config({
         <label>
           Java
           <input
+            placeholder="Tự chọn Java khi để trống"
             value={cfg.java}
             onChange={(e) => setCfg({ ...cfg, java: e.target.value })}
           />
@@ -617,6 +644,10 @@ function Config({
             </label>
           ))}
         </div>
+        <MemoryOptions
+          value={cfg}
+          change={(v) => setCfg((old) => ({ ...old, ...v }))}
+        />
         <div className="flex gap-2">
           <button
             className="primary"

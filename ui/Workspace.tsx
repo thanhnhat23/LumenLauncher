@@ -571,7 +571,7 @@ export function LibraryView(p: Props) {
                   onChange={(e) => setGroup(e.target.value)}
                 />
               </label>
-              <p>Để trống để dùng tên gốc của Prism. Thư mục giữ nguyên.</p>
+              <p>Để trống để dùng tên gốc của instance. Thư mục giữ nguyên.</p>
               <button
                 className="primary"
                 onClick={() => store("alias", group.trim())}

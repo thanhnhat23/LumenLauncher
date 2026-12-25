@@ -1,3 +1,4 @@
+param([switch]$WithMeter)
 $ErrorActionPreference='Stop'
 Set-Location $PSScriptRoot
 $env:Path="C:/msys64/ucrt64/bin;"+$env:Path
@@ -17,11 +18,12 @@ cargo build --release --locked -j 4
 if($LASTEXITCODE){throw 'Build failed'}
 New-Item -ItemType Directory -Force -Path dist | Out-Null
 Copy-Item -LiteralPath target/release/lumen_launcher.exe -Destination dist/Lumen.exe -Force
-& ./client/build.ps1
-if($LASTEXITCODE){throw 'Client build failed'}
+if($WithMeter){ & ./client/build.ps1
+if($LASTEXITCODE){throw 'Client build failed'} }
 
 
 Copy-Item README.md,shadcn-LICENSE.txt -Destination dist -Force
 Copy-Item node_modules/@fontsource/be-vietnam-pro/LICENSE dist/BeVietnamPro-LICENSE.txt -Force
 Copy-Item target/release/WebView2Loader.dll dist/ -Force
+
 

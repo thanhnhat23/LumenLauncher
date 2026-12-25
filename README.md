@@ -1,8 +1,22 @@
-# Lumen Launcher 0.8 · Windows x64
+# Lumen Launcher 0.8.1 · Windows x64
 
 [Mã nguồn website](website/) · [Các bản phát hành](https://github.com/thanhnhat23/LumenLauncher/releases) · [Báo lỗi](https://github.com/thanhnhat23/LumenLauncher/issues)
 
 Lumen là launcher độc lập, phi lợi nhuận cho Minecraft Java Edition. Không liên kết với Mojang hay Microsoft.
+
+## Lumen 0.8.1
+
+Lumen là launcher độc lập. Máy mới sử dụng %APPDATA%/LumenLauncher. Nếu chưa có thư mục này và tìm thấy instance cũ ở thư viện PrismLauncher, Lumen tiếp tục dùng dữ liệu tại chỗ. Đặt LUMEN_ROOT thành đường dẫn thư viện riêng để chọn một vị trí khác trước khi mở ứng dụng. Biến LUMEN_PRISM_ROOT cũ vẫn được hỗ trợ. Định dạng mmc-pack.json và nguồn metadata phiên bản, loader và Java của Prism được dùng để tương thích. Bản tải không bao gồm Minecraft hoặc các runtime Java.
+
+Trong Cài đặt, chọn Java, bộ thu gom và RAM rồi lưu. Mở Hiệu năng → Kiểm tra JVM để thử cấu hình đã lưu. Header gọn là lựa chọn thử nghiệm trong Lumen cho Java 25 trở lên. Ghi thời gian dừng GC là lựa chọn riêng từ Java 9, không cần cài mod. Chỉ ghi khi chạy game qua hồ sơ, không ghi phiên demo. Sau khi chơi, mở Hiệu năng để xem hai phiên gần nhất. P95 cần ít nhất 20 lần dừng. Log nằm trong %LOCALAPPDATA%/LumenLauncher/gc và có giới hạn dung lượng. Mức sử dụng heap và thời gian GC không phải FPS.
+
+Chạy ./bench-layout.ps1 -JdkHome <thư-mục-JDK-25> để đo kích thước đối tượng tổng hợp. Công cụ Java Instrumentation này chỉ chạy trong tiến trình thử nghiệm, không gắn vào game. Trên Microsoft OpenJDK 25.0.5.1 x64, ba lần mỗi cấu hình G1 với heap 256 MiB cho cùng kết quả.
+
+| Mẫu một triệu phần tử | Header thường (byte) | Header gọn (byte) |
+|---|---:|---:|
+| Hai số nguyên mỗi đối tượng | 28.000.016 | 20.000.016 |
+| Ba số nguyên mỗi đối tượng | 28.000.016 | 28.000.016 |
+| Hai mảng nguyên thủy và đối tượng chứa | 8.000.056 | 8.000.048 |
 
 ## Cài đặt 0.8
 
@@ -24,7 +38,7 @@ Trong Quản lý, hãy sao lưu thế giới trước khi đổi Minecraft hoặ
 
 Nhập ZIP và MRPACK từ máy. ATLauncher, FTB và Technic hỗ trợ tải trực tiếp trong Tạo instance. Biểu tượng gốc trong icons/lumen.svg, tạo tệp ICO bằng node make-icon.mjs.
 
-Chạy dist/Lumen.exe. Giữ WebView2Loader.dll bên cạnh Lumen.exe khi sao chép. Lumen tự khởi động Java bằng Rust, không gọi PrismLauncher.exe. Lumen đọc trực tiếp thư viện, cấu hình, mod, world và tài nguyên ở %APPDATA%/PrismLauncher. Không xóa thư mục dữ liệu này khi sử dụng. Không nên dùng hai launcher đồng thời để chỉnh cùng một instance.
+Giải nén tất cả tệp và mở Lumen.exe. Giữ WebView2Loader.dll bên cạnh ứng dụng. Lumen chạy Java trực tiếp. Sao lưu thế giới trước khi đổi phiên bản và tránh chỉnh cùng một thư viện từ hai launcher.
 
 ## Giao diện
 
@@ -65,7 +79,7 @@ Tạm ẩn và Khôi phục áp dụng cho ZIP tài nguyên hoặc shader. Chọ
 - Chơi ngay chạy Java trực tiếp. Tùy chọn có địa chỉ máy chủ và đóng Lumen sau khi khởi chạy. Nhật ký ở %LOCALAPPDATA%/LumenLauncher/logs. Đóng game trước khi sửa mod hoặc tùy chọn game. Cơ chế kiểm tra hiện tại cũng có thể chặn khi có ứng dụng Java khác đang chạy.
 - Cài đặt lưu tên hiển thị riêng, giới hạn RAM, Java và độ phân giải vào lumen.json của từng instance. Có kiểm tra thư viện, console và trích lỗi gần đây. Tránh công khai toàn bộ log vì có thể có thông tin cá nhân.
 - Thư viện tạo instance theo loader, nhập gói ZIP Prism và .mrpack cục bộ, sao chép, lưu trữ, khôi phục. Chỉ hỗ trợ gói Modrinth dùng nguồn CDN Modrinth, không tải mục optional. Bản nhập tách riêng, bỏ lệnh tùy chỉnh và đường dẫn Java của gói. Kiểm tra loader và Java trước khi chơi. Chỉ nhập gói tin cậy.
-- Sao lưu ZIP world và xuất bản sao cá nhân vào %APPDATA%/PrismLauncher/Lumen/exports. Xuất ZIP không bao gồm toàn bộ dữ liệu ngoài game. Bản sao có thể chứa dữ liệu cá nhân trong config hoặc world. Lưu trữ di chuyển thư mục instance ra khỏi thư viện dùng chung, có thể khôi phục lại từ Lumen.
+- Sao lưu ZIP world và xuất bản sao cá nhân vào Lumen/exports trong thư viện đang chọn. Xuất ZIP không bao gồm toàn bộ dữ liệu ngoài game. Bản sao có thể chứa dữ liệu cá nhân trong config hoặc world. Lưu trữ di chuyển thư mục instance ra khỏi thư viện dùng chung, có thể khôi phục lại từ Lumen.
 - Mod hiển thị biểu tượng, tìm theo tên, ID và tên tệp. Có kiểm tra SHA-256, bật/tắt và nhận diện ID mod bị trùng. Khi bạn chọn kiểm tra cập nhật, Lumen gửi SHA-512 của mod, tên loader và phiên bản game tới Modrinth. Bản khác chưa chắc mới hơn bản tùy chỉnh, kiểm tra trước khi cài. Tệp cũ được đổi đuôi .disabled.
 - Khám phá sử dụng Modrinth API v2. Kiểm tra SHA-512 khi tải. Xem phụ thuộc bắt buộc trước khi cài, chưa tự động giải quyết toàn bộ dependency. Chỉ cài mod từ nguồn bạn tin tưởng.
 - Hiệu năng có hai preset cần xác nhận. Lumen thay đổi 5 khóa trong options.txt, lưu lại bản cũ trong lumen-backups rồi cho phép hoàn tác. Giảm tầm nhìn và khoảng mô phỏng có thể tác động tới trải nghiệm chơi.
@@ -78,11 +92,12 @@ So sánh preset trên cùng world và vị trí, cùng shader, thời tiết, g�
 
 ## Build và kiểm thử
 
-Chạy ./build.ps1 trong PowerShell. Cần Node.js 22.12+, npm, Microsoft Edge để kiểm thử giao diện, Rust stable GNU x64, MSYS2 UCRT64, Java runtime epsilon có javac, jar và thư viện Mixin của Prism theo đường dẫn trong client/build.ps1. Chạy cargo test --release -- --include-ignored để chạy thêm kiểm thử Modrinth trực tuyến sau khi thêm C:/msys64/ucrt64/bin vào PATH. Chạy dist/Lumen.exe --check để xuất check.txt tại thư mục hiện hành. dist/Lumen.exe --play 26.1.1 khởi động instance tương ứng.
+Chạy ./build.ps1 trong PowerShell. Cần Node.js 22.12+, npm, Microsoft Edge để kiểm thử giao diện, Rust stable GNU x64, MSYS2 UCRT64, dùng -WithMeter nếu muốn biên dịch thêm mod đo khung hình với các phụ thuộc trong client/build.ps1. Đặt LUMEN_TEST_JAVA tới java.exe của JDK 25 rồi chạy cargo test --release -- --include-ignored để chạy thêm kiểm thử Modrinth trực tuyến sau khi thêm C:/msys64/ucrt64/bin vào PATH. Chạy dist/Lumen.exe --check để xuất check.txt tại thư mục hiện hành. dist/Lumen.exe --play 26.1.1 khởi động instance tương ứng.
 
 LUMEN_PRISM_ROOT cho phép chỉ định thư mục dữ liệu khác. Lumen dùng Windows curl.exe và Microsoft Edge WebView2 Runtime. Nếu đang mở Lumen, hãy thoát trước khi build lại để Windows cho phép ghi đè tệp chạy.
 
 Tham khảo [Prism](https://prismlauncher.org/), [Modrinth](https://modrinth.com/app), [GDLauncher](https://gdlauncher.com/) và [API Modrinth](https://docs.modrinth.com/api/).
+
 
 
 

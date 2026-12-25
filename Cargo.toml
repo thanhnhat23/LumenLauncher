@@ -1,6 +1,6 @@
 [package]
 name="lumen_launcher"
-version="0.8.0"
+version="0.8.1"
 edition="2024"
 [dependencies]
 tauri={version="2",features=["custom-protocol"]}
@@ -25,6 +25,7 @@ tauri-build="2"
 strip=true
 opt-level=2
 codegen-units=16
+
 
 
 

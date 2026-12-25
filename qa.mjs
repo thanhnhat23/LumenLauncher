@@ -38,6 +38,19 @@ try {
           ];
         return (
           {
+            gcHistory: [1, 2].map((n) => ({
+              stamp: 1700000000000 + n * 1000,
+              version: "26.2",
+              java: 25,
+              gc: "G1",
+              ram: 4096,
+              compact: n === 2,
+              count: 24,
+              total: 176,
+              max: 15,
+              p95: 13,
+              last: 400,
+            })),
             projectDetails: {
               title: "Test Shader",
               summary: "A shader",
@@ -268,6 +281,7 @@ try {
       name,
     );
   }
+  await page.getByText("Header đối tượng gọn").waitFor();
   await click("Tài khoản và skin");
   await click("Skin offline");
   await page.getByText("Chọn PNG trên máy").waitFor();
@@ -322,6 +336,11 @@ try {
   await page.getByText("curse 3 popular").waitFor();
   await click("Hiệu năng");
   await page.getByText("Tắt shader", { exact: true }).waitFor();
+  await page.getByText("13.00 ms").first().waitFor();
+  await page.waitForTimeout(350);
+  await page.screenshot({ path: "qa-memory.png" });
+  await click("Kiểm tra JVM");
+  await page.waitForFunction(() => window.ops.includes("probeJava"));
   await click("Chơi");
   await page.getByRole("button", { name: "Chơi ngay", exact: true }).click();
   await page.waitForFunction(() => window.ops.includes("plugin:window|close"));

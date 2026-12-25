@@ -74,7 +74,7 @@ pub(crate) fn fetch(url: &str, path: &Path, hash: &str) -> R<()> {
     fs::write(&tmp, &buf).map_err(err)?;
     fs::rename(tmp, path).map_err(err)
 }
-fn meta(r: &Path, uid: &str, v: &str) -> R<Value> {
+pub(crate) fn meta(r: &Path, uid: &str, v: &str) -> R<Value> {
     if !valid(uid) || !valid(v) {
         return Err("Phiên bản không hợp lệ".into());
     }
@@ -270,9 +270,7 @@ pub fn run(
     let mut docs = vec![meta(&base, component, lwjgl)?, doc.clone()];
     let mut entry = "net.minecraft.client.main.Main";
     if doc["mainClass"] != entry {
-        return Err(
-            "Bản Minecraft cổ cần trình khởi chạy applet. Hãy dùng Prism cho instance này.".into(),
-        );
+        return Err("Chưa hỗ trợ phiên bản Minecraft cần applet.".into());
     }
     let mut extra = vec![];
     let mut installer = None;
@@ -315,7 +313,7 @@ pub fn run(
                     "io.github.zekerzhayard.forgewrapper.installer.Main"
                 }
                 Some("net.minecraft.launchwrapper.Launch") => "net.minecraft.launchwrapper.Launch",
-                _ => return Err("Bản loader này cần khởi chạy qua Prism.".into()),
+                _ => return Err("Lumen chưa hỗ trợ bộ nạp này.".into()),
             };
             extra = fml_args(&d)?;
             for v in d["mavenFiles"]
@@ -402,23 +400,19 @@ pub fn run(
         ),
         "-Dfile.encoding=UTF-8",
         "-Dminecraft.launcher.brand=Lumen",
-        "-Dminecraft.launcher.version=0.8",
+        concat!("-Dminecraft.launcher.version=", env!("CARGO_PKG_VERSION")),
     ]);
-    let major = crate::runtime::major(&java).unwrap_or_default();
-    match prefs(i)["gc"].as_str() {
-        Some("G1") if major >= 8 => {
-            cmd.arg("-XX:+UseG1GC");
-        }
-        Some("ZGC") if major >= 17 => {
-            cmd.arg("-XX:+UseZGC");
-        }
-        Some("ZGC") => {
-            return Err(
-                "ZGC trong Lumen yêu cầu Java 17 trở lên. Chọn Tự động trong Cài đặt.".into(),
-            );
-        }
-        _ => (),
-    }
+    crate::jvm::configure(
+        &mut cmd,
+        i,
+        &java,
+        if demo || mode == "smoke" {
+            2048
+        } else {
+            memory(i)
+        },
+        mode != "check" && mode != "smoke" && !demo,
+    )?;
     if doc["compatibleJavaMajors"]
         .as_array()
         .is_some_and(|v| v.iter().any(|x| x.as_i64().unwrap_or(0) >= 24))
@@ -647,3 +641,4 @@ fn check_loader_installations() {
     }
     assert!(errors.is_empty(), "{errors:?}")
 }
+
