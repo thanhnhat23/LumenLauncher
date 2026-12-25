@@ -47,7 +47,7 @@ fn listing() -> Value {
     json!({"profiles":profiles.iter().map(|p|&p.name).collect::<Vec<_>>(),
  "instances":discover(&root()).iter().map(|i|{
  let prefs=engine::prefs(i);let info=workspace::load(i);
- json!({"last":i.last,"pin":info["pin"],"group":info["group"],"id":i.id,"source":packs::origin(i),"name":i.title,"gc":prefs["gc"],"gcLog":prefs["gcLog"]==true,"compact":prefs["compact"]==true,"autoJava":prefs["java"].as_str().unwrap_or("").is_empty(),"version":i.ver,"loader":i.loader,"seconds":i.time,"ram":engine::memory(i),"java":engine::java(i),"width":prefs["width"].as_u64().unwrap_or(1280),"height":prefs["height"].as_u64().unwrap_or(720)})
+ json!({"last":i.last,"pin":info["pin"],"group":info["group"],"id":i.id,"source":packs::origin(i),"name":i.title,"gc":prefs["gc"],"adaptive":prefs["adaptive"]==true,"gcLog":prefs["gcLog"]==true,"compact":prefs["compact"]==true,"autoJava":prefs["java"].as_str().unwrap_or("").is_empty(),"version":i.ver,"loader":i.loader,"seconds":i.time,"ram":engine::memory(i),"java":engine::java(i),"width":prefs["width"].as_u64().unwrap_or(1280),"height":prefs["height"].as_u64().unwrap_or(720)})
  }).collect::<Vec<_>>(),"archived":entries(&actions::archived()).iter().filter(|p|p.join("instance.cfg").is_file()).map(|p|name(p)).collect::<Vec<_>>()})
 }
 fn mods(i: &Instance) -> Value {
@@ -309,7 +309,7 @@ fn dispatch(op: &str, id: &str, a: &Value) -> R<Value> {
  if !s("java").is_empty()&&(!java.is_absolute()||!java.is_file()||!matches!(name(java).to_ascii_lowercase().as_str(),"javaw.exe"|"java.exe")){return Err("Chọn javaw.exe hoặc java.exe.".into())}
  if s("name").trim().is_empty()||!(1024..=32768).contains(&n("ram"))||!(640..=7680).contains(&n("width"))||!(360..=4320).contains(&n("height")){return Err("Kiểm tra tên, RAM và độ phân giải.".into())}
  let path=engine::settings(&i);let tmp=path.with_extension("json.part");
- fs::write(&tmp,json!({"name":s("name").trim(),"java":java,"gc":s("gc"),"gcLog":a["gcLog"]==true,"compact":a["compact"]==true,"ram":n("ram"),"width":n("width"),"height":n("height")}).to_string()).map_err(err)?;
+ fs::write(&tmp,json!({"name":s("name").trim(),"java":java,"gc":s("gc"),"adaptive":a["adaptive"]==true,"gcLog":a["gcLog"]==true,"compact":a["compact"]==true,"ram":n("ram"),"width":n("width"),"height":n("height")}).to_string()).map_err(err)?;
  fs::rename(tmp,path).map_err(err)?;Ok(json!("Đã lưu cài đặt."))},
  "diagnostics"=>Ok(json!({"alerts":alerts(&i.game),"log":console(&i)})),
  "iris"=>msg(iris::toggle(&i.game,a["enabled"].as_bool().ok_or("Thiếu trạng thái")?)), "performance"=>Ok(json!({"iris":iris::status(&i.game),"current":values(&read(&i.game.join("options.txt"))),"profiles":PROFILES,"stats":read(&i.game.join("lumen-frames.txt")).chars().take(160).collect::<String>()})),

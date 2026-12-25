@@ -548,6 +548,7 @@ function Config({
       name: i.name,
       java: i.autoJava ? "" : i.java,
       gc: i.gc || "auto",
+      adaptive: !!i.adaptive,
       gcLog: !!i.gcLog,
       compact: !!i.compact,
       ram: i.ram,

@@ -2,8 +2,15 @@ import { useState, useEffect } from "react";
 import { call, type Screen } from "./api";
 import { Switch } from "./shared";
 import { Activity, RefreshCw } from "lucide-react";
-type Options = { gc: string; compact: boolean; gcLog: boolean };
+type Options = {
+  adaptive: boolean;
+  gc: string;
+  compact: boolean;
+  gcLog: boolean;
+};
 type Stats = {
+  adaptive?: boolean;
+  live?: number;
   stamp: number;
   version: string;
   java: number;
@@ -26,6 +33,22 @@ export function MemoryOptions({
 }) {
   return (
     <section className="jvm-options">
+      <Switch
+        label="Tự tối ưu JVM theo phiên chơi"
+        on={value.adaptive}
+        onChange={() => change({ adaptive: !value.adaptive })}
+      />
+      <p>
+        Java 9 trở lên. RAM đã đặt là giới hạn trên. Lumen xét RAM trống, số
+        luồng CPU và hai phiên gần nhất. Cần ít nhất 60 giây và 5 lần đo heap
+        sau GC mỗi phiên.
+      </p>
+      {value.adaptive && (
+        <p>
+          Tự ghi GC cục bộ. Với Java 25 trở lên, Lumen thử header gọn khi dùng
+          G1. Tắt tự tối ưu để quay về cấu hình thủ công.
+        </p>
+      )}
       <div className="line">
         <strong>Thu gom bộ nhớ</strong>
         <div className="tone-row">
@@ -45,26 +68,32 @@ export function MemoryOptions({
           ? "Java 17 trở lên. Có thể giảm thời gian dừng GC, đổi lại có thể cần thêm CPU và RAM."
           : value.gc === "G1"
             ? "G1 cân bằng tốc độ xử lý và thời gian dừng."
-            : "JVM tự chọn bộ thu gom bộ nhớ."}
+            : value.adaptive
+              ? "Ưu tiên G1 từ Java 17 khi có ít nhất 4 luồng CPU."
+              : "JVM tự chọn bộ thu gom bộ nhớ."}
       </p>
-      <Switch
-        label="Header đối tượng gọn"
-        on={value.compact}
-        onChange={() => change({ compact: !value.compact })}
-      />
-      <p>
-        Thử trên Java 25 trở lên. Có thể tiết kiệm heap cho một số kiểu đối
-        tượng. Lumen kiểm tra hỗ trợ trước khi chơi.
-      </p>
-      <Switch
-        label="Ghi thời gian dừng GC"
-        on={value.gcLog}
-        onChange={() => change({ gcLog: !value.gcLog })}
-      />
-      <p>
-        Java 9 trở lên. Xem hai phiên gần nhất ở Hiệu năng. Ghi cục bộ, tối đa
-        ba phiên, không cần cài mod.
-      </p>
+      {!value.adaptive && (
+        <>
+          <Switch
+            label="Header đối tượng gọn"
+            on={value.compact}
+            onChange={() => change({ compact: !value.compact })}
+          />
+          <p>
+            Thử trên Java 25 trở lên. Có thể tiết kiệm heap cho một số kiểu đối
+            tượng. Lumen kiểm tra hỗ trợ trước khi chơi.
+          </p>
+          <Switch
+            label="Ghi thời gian dừng GC"
+            on={value.gcLog}
+            onChange={() => change({ gcLog: !value.gcLog })}
+          />
+          <p>
+            Java 9 trở lên. Xem hai phiên gần nhất ở Hiệu năng. Ghi cục bộ, tối
+            đa ba phiên, không cần cài mod.
+          </p>
+        </>
+      )}
     </section>
   );
 }
@@ -102,8 +131,13 @@ export function HistoryGC({
         </button>
       </div>
       <p>
+        {i.adaptive ? "Tự tối ưu · tối đa " : ""}
         {i.ram} MiB · {i.gc && i.gc !== "auto" ? i.gc : "GC tự động"} ·{" "}
-        {i.compact ? "Yêu cầu header gọn" : "Header mặc định"}
+        {i.adaptive
+          ? "Kiểm tra JVM để xem dự kiến"
+          : i.compact
+            ? "Yêu cầu header gọn"
+            : "Header mặc định"}
       </p>
       <p>
         Kiểm tra cấu hình đã lưu mà không mở Minecraft. Lumen có thể tải Java
@@ -128,6 +162,8 @@ export function HistoryGC({
                   MC {r.version} · Java {r.java} · {r.gc} · {r.ram} MiB
                 </p>
                 <p>
+                  {r.adaptive && "Tự tối ưu · "}
+                  {r.live != null && `Heap sau GC cao nhất ${r.live} MiB · `}
                   {r.compact ? "Header gọn" : "Header mặc định"} · Mốc log cuối{" "}
                   {Math.round(r.last)} giây
                 </p>
@@ -158,7 +194,7 @@ export function HistoryGC({
         </>
       ) : (
         <p>
-          {i.gcLog
+          {i.adaptive || i.gcLog
             ? "Hãy chơi bằng hồ sơ chính rồi quay lại sau khi thoát game."
             : "Bật ghi GC trong Cài đặt để so sánh cấu hình mà không cài mod."}
         </p>

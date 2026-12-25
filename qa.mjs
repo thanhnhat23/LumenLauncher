@@ -282,6 +282,14 @@ try {
     );
   }
   await page.getByText("Header đối tượng gọn").waitFor();
+  const adaptive = page.getByRole("switch", {
+    name: "Tự tối ưu JVM theo phiên chơi",
+  });
+  await adaptive.click();
+  await page.getByText("Tự ghi GC cục bộ.", { exact: false }).waitFor();
+  assert.equal(await page.getByText("Header đối tượng gọn").count(), 0);
+  await adaptive.click();
+  await page.getByText("Header đối tượng gọn").waitFor();
   await click("Tài khoản và skin");
   await click("Skin offline");
   await page.getByText("Chọn PNG trên máy").waitFor();

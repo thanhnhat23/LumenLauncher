@@ -12,6 +12,7 @@ export type Instance = {
   ram: number;
   autoJava?: boolean;
   gc?: string;
+  adaptive?: boolean;
   compact?: boolean;
   gcLog?: boolean;
   java: string;

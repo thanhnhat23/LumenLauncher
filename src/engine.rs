@@ -390,14 +390,6 @@ pub fn run(
     cmd.env_remove("LUMEN_CURSEFORGE_API_KEY");
     cmd.current_dir(&game).creation_flags(0x08000000).args([
         "-Xms512M",
-        &format!(
-            "-Xmx{}M",
-            if demo || mode == "smoke" {
-                2048
-            } else {
-                memory(i)
-            }
-        ),
         "-Dfile.encoding=UTF-8",
         "-Dminecraft.launcher.brand=Lumen",
         concat!("-Dminecraft.launcher.version=", env!("CARGO_PKG_VERSION")),
@@ -641,4 +633,3 @@ fn check_loader_installations() {
     }
     assert!(errors.is_empty(), "{errors:?}")
 }
-

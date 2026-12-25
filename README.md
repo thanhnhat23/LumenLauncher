@@ -10,6 +10,16 @@ Lumen là launcher độc lập. Máy mới sử dụng %APPDATA%/LumenLauncher.
 
 Trong Cài đặt, chọn Java, bộ thu gom và RAM rồi lưu. Mở Hiệu năng → Kiểm tra JVM để thử cấu hình đã lưu. Header gọn là lựa chọn thử nghiệm trong Lumen cho Java 25 trở lên. Ghi thời gian dừng GC là lựa chọn riêng từ Java 9, không cần cài mod. Chỉ ghi khi chạy game qua hồ sơ, không ghi phiên demo. Sau khi chơi, mở Hiệu năng để xem hai phiên gần nhất. P95 cần ít nhất 20 lần dừng. Log nằm trong %LOCALAPPDATA%/LumenLauncher/gc và có giới hạn dung lượng. Mức sử dụng heap và thời gian GC không phải FPS.
 
+### Tự tối ưu JVM theo phiên chơi
+
+Trong Cài đặt của từng instance, bật **Tự tối ưu JVM theo phiên chơi** rồi lưu. Tính năng này mặc định tắt. Lumen chỉ thay đổi tham số lúc khởi chạy. Tắt công tắc để dùng lại cấu hình thủ công. Chọn **Hiệu năng → Kiểm tra JVM** để xem cấu hình dự kiến với lượng RAM trống hiện tại.
+
+- Từ Java 9, Lumen ghi GC cục bộ. Khi chọn GC tự động, máy có từ 4 luồng CPU và Java 17 trở lên ưu tiên G1. Với G1 và Java 25 trở lên, Lumen thử header gọn bằng chính JVM đã chọn và bỏ tuỳ chọn này nếu JVM từ chối.
+- Mức RAM đã lưu là trần heap. Trước khi có lịch sử, Vanilla nhắm tới 3 GiB, bản có loader dùng trần đã đặt. Lumen xét thêm một nửa RAM vật lý và RAM trống trừ 2 GiB, giữ mức tối thiểu 2 GiB nếu trần cho phép. Đây là giới hạn heap, tiến trình còn cần bộ nhớ ngoài heap.
+- Trong hai phiên gần nhất, chỉ dùng bản ghi chưa xoay log, cùng phiên bản Minecraft, Java chính, loader và danh sách tên cùng kích thước tệp mod. Cần mốc GC từ giây 60 và ít nhất 5 mẫu heap dạng M->M(M). Nếu GC không cung cấp mẫu phù hợp, Lumen dùng cấu hình theo máy.
+- Mục tiêu heap bằng hai lần mức cao nhất sau GC cộng 512 MiB, làm tròn lên theo bước 256 MiB. Khi có Full GC hoặc P95 dừng GC trên 25 ms, Lumen thử tăng ít nhất 512 MiB trong giới hạn cho phép. Giảm theo lịch sử cần hai phiên và mỗi lần giảm tối đa 512 MiB. RAM trống thấp có thể giới hạn heap ngay lập tức.
+- Các ngưỡng này là quy tắc thử nghiệm. Chúng không dự đoán FPS. Với modpack lớn, kiểm tra RAM trống trước khi chơi và đặt trần đủ cao.
+
 Chạy ./bench-layout.ps1 -JdkHome <thư-mục-JDK-25> để đo kích thước đối tượng tổng hợp. Công cụ Java Instrumentation này chỉ chạy trong tiến trình thử nghiệm, không gắn vào game. Trên Microsoft OpenJDK 25.0.5.1 x64, ba lần mỗi cấu hình G1 với heap 256 MiB cho cùng kết quả.
 
 | Mẫu một triệu phần tử | Header thường (byte) | Header gọn (byte) |
@@ -97,16 +107,3 @@ Chạy ./build.ps1 trong PowerShell. Cần Node.js 22.12+, npm, Microsoft Edge �
 LUMEN_PRISM_ROOT cho phép chỉ định thư mục dữ liệu khác. Lumen dùng Windows curl.exe và Microsoft Edge WebView2 Runtime. Nếu đang mở Lumen, hãy thoát trước khi build lại để Windows cho phép ghi đè tệp chạy.
 
 Tham khảo [Prism](https://prismlauncher.org/), [Modrinth](https://modrinth.com/app), [GDLauncher](https://gdlauncher.com/) và [API Modrinth](https://docs.modrinth.com/api/).
-
-
-
-
-
-
-
-
-
-
-
-
-
