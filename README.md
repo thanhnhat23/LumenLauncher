@@ -1,100 +1,72 @@
 <p align="center"><img src="icons/lumen.svg" width="84" height="84" alt="Lumen"></p>
 <h1 align="center">Lumen Launcher + Client</h1>
-<p align="center"><strong>Product design</strong> · Lumen combines a Minecraft Java Edition launcher with an optional client runtime. Its goal is to find which changes reduce stutter or memory use on your PC while keeping the same world, mods and image quality.</p>
-<p align="center"><strong>Windows x64</strong> &nbsp; · &nbsp; Rust &nbsp; · &nbsp; Tauri 2 &nbsp; · &nbsp; React &nbsp; · &nbsp; Java &nbsp; · &nbsp; Vulkan</p>
+<p align="center">Lumen helps you launch Minecraft Java Edition on Windows and keep each set of worlds, mods and settings separate.</p>
+<p align="center"><strong>Our goal is to help you find settings that make the game feel smoother on your PC without sacrificing the view.</strong></p>
 <p align="center"><a href="README.md">English</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.vi.md">Tiếng Việt</a></p>
-<p align="center"><a href="#compare">How Lumen compares</a> &nbsp; · &nbsp; <a href="#spec">V1</a> &nbsp; · &nbsp; <a href="#runtime">Runtime</a> &nbsp; · &nbsp; <a href="#performance">JVM</a> &nbsp; · &nbsp; <a href="#tests">Regression cases</a> &nbsp; · &nbsp; <a href="#build">Build and verify</a></p>
-
-## Would you keep a faster configuration that stutters more?
-
-One exploratory pair from the Lumen performance study used the same 4096 MiB heap ceiling. The client completed more loops per second and used 475 MiB less resident memory. Yet three loops crossed 50 ms where only one had before.
-
-| A/B | Client loops/s | Resident memory | Loops over 50 ms |
-| --- | ---: | ---: | ---: |
-| A3 | 249.54 | 1949 MiB | 1 |
-| B4 | 276.70 | 1474 MiB | 3 |
-
-> Keep A and measure again. These are client timings, not displayed FPS. A single pair cannot establish a benefit from Rust. Another run in the series dropped to about 10 loops/s for an unknown reason.
-
-## What does a Java-to-Rust rewrite actually buy?
-
-Suppose a backend rewrite cuts resource use by 90%. If a team changes the language, data layout and algorithm together, which change paid off? A server can save money by fitting more processes on one host. A player feels a single slow frame. Those workloads need different success criteria.
-
-For one million pairs of integers, the Java experiment below goes from 28,000,016 bytes to 8,000,056 just by switching from records to two primitive arrays. A packed Rust vector with 8-byte elements and a 24-byte descriptor would occupy 8,000,024 bytes at exact capacity. That theoretical 32-byte gap excludes allocator overhead. It tells us to test a better Java layout before moving work across a native boundary.
-
-## Why Rust? Where does Java spend memory?
-
-**Rust runs the launcher.** Resolving libraries, reading manifests, hashing files and starting processes involve many resources with different lifetimes. Rust lets Lumen release file handles and buffers when their owners go out of scope. Tauri connects this code to a WebView2 interface. The launcher can exit after spawning Java, freeing its own UI resources while the game continues.
-
-**Minecraft stays on the JVM.** This preserves the Java mod ecosystem. An array of references to small objects costs space for references, headers and alignment. Rapid allocation can trigger more garbage collections. A pause on the render path can delay a frame even when average FPS looks fine. Compare pause times with frame times before blaming GC. GPU load and chunk generation can cause similar symptoms.
-
-<a id="compare"></a>
-
-## How Lumen compares
-
-| Launcher / Client | Documented strength | Lumen’s design advantage |
-| --- | --- | --- |
-| [Horizon](https://github.com/horizon-rust/horizon/blob/main/docs/native-client.md) | A playable Rust client with a tool that compares graphics APIs and render distances. | Keep Minecraft on the JVM. Test one change at fixed visual quality. Move only proven bottlenecks to Rust so a Java modpack can keep its own renderer when needed. |
-| [Prism Launcher](https://prismlauncher.org/) | Separate instances with independent mods, settings and accounts to choose from. | Tie heap advice to matching sessions. Show the cost in long frames before saving a setting and restore the previous configuration in one step. |
-| [Modrinth App](https://modrinth.com/app) | Build, share and play packs from the Modrinth catalog. | Use the same diagnostics for local instances and packs from multiple sources. A change in the mod fingerprint invalidates old tuning evidence. |
-| [Lunar Client](https://www.lunarclient.com/features) | Bundled mods, automatic updates and integrated performance features. | Start from untouched Vanilla to isolate JVM effects. Evaluate optional client features separately so players can see what each component adds. |
-
-<a id="spec"></a>
-
-## V1 specification • Compare one JVM change
-
-In Performance → Compare configurations, pick smoother play or lower memory use. A is the current setup. B changes either the heap limit or compact object headers. Ordinary Play never starts a benchmark.
-
-1. **Isolate the scene.** V1 targets Windows x64, Vanilla 26.2 and Java 25 without mods, agents, shaders or LumenFrames. Restore a copy of the same static scene for each run. Lock the camera, weather, graphics, GC and all other settings. Exclude test logs from adaptive tuning.
-
-2. **Repeat.** Start a fresh JVM, warm up for 60 seconds after the scene is ready, then collect three 10-second F3 + L profiles. One pair is a preview. Confirm with AB, BA, AB or the reverse. Reject pairs with focus loss, duplicate profiles or more than 10% missing RAM samples.
-
-3. **Decide.** Require a median improvement of at least 10% in client loop p99 or resident memory for the selected goal, with two wins in three pairs. Allow at most 3% lower throughput and 5% higher p99 or resident memory. The rate of loops over 50 ms must not rise. These are proposed acceptance thresholds.
-
-4. **Save or undo.** Only apply B with consent if the instance still matches. Undo restores the previous settings including automatic mode. If results conflict or data is missing, keep A and explain why.
-
-### Acceptance examples for the proposed comparison
-
-P99 falls by 12%, 11% and 9% with other metrics unchanged → offer B. Memory falls 15% but throughput falls 6% → keep A. Cancel a test → preserve the world, settings and GC history.
-
-<a id="runtime"></a>
-
-## Target runtime • Where Java, Rust and the GPU meet
-
-**Java owns game state.** A thin Fabric or NeoForge adapter captures static baked models, block states and atlas references after resource loading. A reload invalidates old meshes. Custom renderers, animated blocks and incompatible shader paths stay with Java. If the two paths cannot compose correctly, use the original renderer for the entire scene.
-
-**Rust builds meshes in batches.** Send only changed chunk sections through off-heap buffers such as MemorySegment. Tag each job with a generation, discard stale results and reuse buffers only after consumers finish. Compare baseline Java, optimized Java and Rust on identical input, including transfer cost and native memory.
-
-**The GPU filters visible geometry.** With spare GPU capacity, Vulkan compute can cull candidates and feed indirect draws without a CPU readback. Keep the CPU path if synchronization outweighs the saving, p99 rises or geometry disappears. Validate the complete shader pack separately from Vanilla before enabling this path.
-
----
-
-# Implementation guide • Launcher 0.8.1
-
-> The comparison and native runtime above are design targets. The screenshots, source map and tests below cover the launcher available today. No head-to-head speedup is claimed.
+<p align="center"><a href="#start">Getting started</a> &nbsp; · &nbsp; <a href="#compare">How Lumen compares</a> &nbsp; · &nbsp; <a href="#engineering">For developers</a></p>
 
 ![Lumen Launcher](website/launcher-start.png)
 
-## What breaks when you switch packs?
+## Why does Minecraft still stutter at 120 FPS?
 
-You want to try a new pack tonight and return to an existing world tomorrow. A shared mods folder can leave incompatible JARs behind. One global heap limit also assumes both worlds need the same amount of memory.
+You turn to face a village. The picture freezes for a moment, then jumps ahead. The counter still shows 120 FPS. How can both be true?
 
-| Problem | What Lumen does | How to check |
-| --- | --- | --- |
-| A loader update risks an existing save | Create a separate instance from a template. Copy settings and mods while leaving saves behind. | Compare both saves folders before playing. |
-| The selected JVM rejects a flag | Probe Java with the saved configuration before starting the game. | Run **Check JVM** and inspect the result. |
-| An old session suggests a misleading heap size | Filter sessions by game version, Java major and profile fingerprint. | [history_filter](src/jvm.rs) |
+FPS counts how many pictures the game shows in a second. At a steady 120 FPS, a new picture arrives about every 8 milliseconds. If one takes 80 milliseconds, you feel the pause even if the others arrive quickly.
+
+## Your PC has memory to spare. Should you give Minecraft more?
+
+It depends on what caused the pause. If Java keeps stopping to free up memory, more room may help. If the graphics card is busy drawing shadows, extra memory may make little difference. Here’s how we plan to help you check before you change anything permanently.
+
+1. **Choose what matters to you.** You might want fewer pauses, or you might need memory for a voice call while you play.
+2. **Try 4 GB and 6 GB if your memory limit allows it.** Lumen makes a copy of your world and repeats the same view with both settings. Your save stays untouched. You can stop at any time.
+3. **Decide after seeing the result.** If 6 GB consistently reduces pauses, you can save it for this setup. If the difference is unclear, keep 4 GB. You can always undo a change.
+
+### An early test shows why this matters
+
+We saw this trade-off in an earlier test. Both runs had the same memory limit. The second used **almost half a gigabyte less RAM**, yet the game took unusually long to respond three times instead of once. Would you give up smoothness for that saving? We’d repeat the test before recommending a change.
+
+<details>
+<summary><strong>How we measured the two runs</strong></summary>
+
+| Run | Client loops/s | Game RAM use | Loops over 50 ms |
+| --- | ---: | ---: | ---: |
+| First | 249.54 | 1949 MiB | 1 |
+| Second | 276.70 | 1474 MiB | 3 |
+
+Each run had a 4 GiB limit. We counted how often the game finished a processing cycle in a second and how often it took longer than 50 milliseconds. The screen can show a different number of frames.
+
+</details>
+
+## What can I do today?
+
+- **Play with or without mods.** Keep a clean copy for one world and a modded setup for another. Switch between them without moving files by hand.
+- **Find and manage mods.** Browse packs, check for duplicate files and read the game log when something fails to start.
+- **Let Lumen choose Java and adjust memory.** You can turn on automatic memory tuning for each setup. It uses information from earlier sessions. The side-by-side test and optional game client are still planned.
 
 | Instance setup | Log viewer |
 | :---: | :---: |
 | ![Instance setup](website/launcher-wizard.png) | ![Log viewer](website/launcher-log.png) |
 
-### Follow a launch through the code
+## Why use Rust if Minecraft runs on Java?
 
-1. [`ui/api.ts`](ui/api.ts) — Select an instance and send its ID, action and locale over Tauri IPC.
-2. [`src/main.rs`](src/main.rs) — Dispatch the request and resolve the selected instance.
-3. [`src/engine.rs`](src/engine.rs) — Resolve game libraries and assets, prepare JVM arguments and spawn Java.
-4. [`src/jvm.rs`](src/jvm.rs) — Parse local GC logs to inform the next launch when adaptive tuning is enabled.
+A launcher is the app you open before playing. The client is the game running on your computer. Lumen uses Rust to prepare files and start the game. Once Minecraft opens, the launcher can close to free up memory. Minecraft and its mods still run on Java.
+
+The short version is that a better way to store data can save memory even if you keep using Java. The example below stores the same information in about 8 MB instead of 28 MB.
+
+The longer-term plan is to find the slow step first. If preparing the landscape takes too long, try Rust for that job. If the graphics card has spare capacity, let it work out which objects are visible. Keep the original method whenever the new one is slower or changes the picture.
+
+<a id="compare"></a>
+
+## How Lumen compares
+
+| | What each app helps you do | What Lumen aims to add |
+| --- | --- | --- |
+| [Horizon](https://github.com/horizon-rust/horizon/blob/main/docs/native-client.md) | Try a version of Minecraft built in Rust and compare graphics settings. | Keep playing the Java version with your mods. Try Rust for individual tasks, with a way back if a mod stops displaying correctly. |
+| [Prism Launcher](https://prismlauncher.org/) | Manage several Minecraft installations with different mods and settings. | Check whether changing the memory limit actually helps each setup, then undo it if needed. |
+| [Modrinth App](https://modrinth.com/app) | Find, build and share modpacks. | Check for slowdowns the same way across packs from different sources. |
+| [Lunar Client](https://www.lunarclient.com/features) | Play with built-in mods and automatic updates. | Start with the original game and test each change separately to see which ones help. |
+
+<a id="start"></a>
 
 ## Get started
 
@@ -136,7 +108,93 @@ Library checks covered Minecraft 26.2 with Vanilla, Fabric 0.20.1, Quilt 0.31.0-
 
 </details>
 
+---
+
+<a id="engineering"></a>
+
+## For developers
+
+<details>
+<summary><strong>The numbers behind the Java and Rust comparison</strong></summary>
+
+## What does a Java-to-Rust rewrite actually buy?
+
+Suppose a backend rewrite cuts resource use by 90%. If a team changes the language, data layout and algorithm together, which change paid off? A server can save money by fitting more processes on one host. A player feels a single slow frame. Those workloads need different success criteria.
+
+For one million pairs of integers, the Java experiment below goes from 28,000,016 bytes to 8,000,056 just by switching from records to two primitive arrays. A packed Rust vector with 8-byte elements and a 24-byte descriptor would occupy 8,000,024 bytes at exact capacity. That theoretical 32-byte gap excludes allocator overhead. It tells us to test a better Java layout before moving work across a native boundary.
+
+## Why Rust? Where does Java spend memory?
+
+**Rust runs the launcher.** Resolving libraries, reading manifests, hashing files and starting processes involve many resources with different lifetimes. Rust lets Lumen release file handles and buffers when their owners go out of scope. Tauri connects this code to a WebView2 interface. The launcher can exit after spawning Java, freeing its own UI resources while the game continues.
+
+**Minecraft stays on the JVM.** This preserves the Java mod ecosystem. An array of references to small objects costs space for references, headers and alignment. Rapid allocation can trigger more garbage collections. A pause on the render path can delay a frame even when average FPS looks fine. Compare pause times with frame times before blaming GC. GPU load and chunk generation can cause similar symptoms.
+
+</details>
+
+<a id="spec"></a>
+
+<details>
+<summary><strong>How the planned comparison works</strong></summary>
+
+## V1 specification • Compare one JVM change
+
+Start with your usual settings. Change only the memory limit or the space Java uses to describe each object. Playing normally never starts a test.
+
+1. **Isolate the scene.** V1 targets Windows x64, Vanilla 26.2 and Java 25 without mods, agents, shaders or LumenFrames. Restore a copy of the same static scene for each run. Lock the camera, weather, graphics, GC and all other settings. Exclude test logs from adaptive tuning.
+
+2. Start a fresh game each time. Wait 60 seconds after the world loads, then take three 10-second recordings with F3 + L. Compare both settings three times, alternating which runs first. Repeat a comparison if the window loses focus, a recording repeats or over 10% of memory readings are missing.
+
+3. **Decide.** Require a median improvement of at least 10% in client loop p99 or memory use for the selected goal, with two wins in three pairs. Allow at most 3% lower throughput and 5% higher p99 or memory use. The rate of loops over 50 ms must not rise. These are proposed acceptance thresholds.
+
+4. Only save the new settings if you choose to and the setup has not changed. Undo restores automatic tuning too. If the measurements disagree, Lumen explains why it kept your settings.
+
+### Acceptance examples for the proposed comparison
+
+P99 falls by 12%, 11% and 9% with other metrics unchanged → offer the new settings. Memory falls 15% but throughput falls 6% → keep the original settings. Cancel a test → preserve the world, settings and GC history.
+
+</details>
+
+<a id="runtime"></a>
+
+<details>
+<summary><strong>How the planned client shares work</strong></summary>
+
+## Target runtime • Where Java, Rust and the GPU meet
+
+**Java owns game state.** A thin Fabric or NeoForge adapter captures static baked models, block states and atlas references after resource loading. A reload invalidates old meshes. Custom renderers, animated blocks and incompatible shader paths stay with Java. If the two paths cannot compose correctly, use the original renderer for the entire scene.
+
+**Rust builds meshes in batches.** Send only changed chunk sections through off-heap buffers such as MemorySegment. Tag each job with a generation, discard stale results and reuse buffers only after consumers finish. Compare baseline Java, optimized Java and Rust on identical input, including transfer cost and native memory.
+
+**The GPU filters visible geometry.** With spare GPU capacity, Vulkan compute can cull candidates and feed indirect draws without a CPU readback. Keep the CPU path if synchronization outweighs the saving, p99 rises or geometry disappears. Validate the complete shader pack separately from Vanilla before enabling this path.
+
+</details>
+
+<details>
+<summary><strong>What happens when you press Play?</strong></summary>
+
+## What breaks when you switch packs?
+
+You want to try a new pack tonight and return to an existing world tomorrow. A shared mods folder can leave incompatible JARs behind. One global heap limit also assumes both worlds need the same amount of memory.
+
+| Problem | What Lumen does | How to check |
+| --- | --- | --- |
+| A loader update risks an existing save | Create a separate instance from a template. Copy settings and mods while leaving saves behind. | Compare both saves folders before playing. |
+| The selected JVM rejects a flag | Probe Java with the saved configuration before starting the game. | Run **Check JVM** and inspect the result. |
+| An old session suggests a misleading heap size | Filter sessions by game version, Java major and profile fingerprint. | [history_filter](src/jvm.rs) |
+
+### Follow a launch through the code
+
+1. [`ui/api.ts`](ui/api.ts) — Select an instance and send its ID, action and locale over Tauri IPC.
+2. [`src/main.rs`](src/main.rs) — Dispatch the request and resolve the selected instance.
+3. [`src/engine.rs`](src/engine.rs) — Resolve game libraries and assets, prepare JVM arguments and spawn Java.
+4. [`src/jvm.rs`](src/jvm.rs) — Parse local GC logs to inform the next launch when adaptive tuning is enabled.
+
+</details>
+
 <a id="performance"></a>
+
+<details>
+<summary><strong>Memory settings and measurements</strong></summary>
 
 ## Java and performance
 
@@ -179,6 +237,8 @@ Lumen backs up options.txt in lumen-backups before changing five graphics settin
 Optional LumenFrames-26.2.jar requires Fabric and Java 25. It measures runTick intervals over 256 frames, excludes gaps above 2 s and batches 8 samples per JNI call. Java computes p99 if Rust is unavailable. This measures frame pacing, not GPU presentation.
 
 Compare the same world, route, resolution and view distance after warm-up. Record median and p99 frame times, GC pauses and peak process memory separately for Vanilla and the shader pack. No in-game FPS gain has been established here.
+
+</details>
 
 <a id="tests"></a>
 

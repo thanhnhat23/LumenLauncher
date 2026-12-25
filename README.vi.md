@@ -1,100 +1,72 @@
 <p align="center"><img src="icons/lumen.svg" width="84" height="84" alt="Lumen"></p>
 <h1 align="center">Lumen Launcher + Client</h1>
-<p align="center"><strong>Thiết kế khi hoàn thiện</strong> · Lumen kết hợp launcher Minecraft Java Edition với một runtime client tùy chọn. Mục tiêu là tìm ra thay đổi giúp giảm khựng hoặc tiết kiệm RAM trên chính máy bạn mà vẫn giữ nguyên thế giới, mod và chất lượng hình ảnh.</p>
-<p align="center"><strong>Windows x64</strong> &nbsp; · &nbsp; Rust &nbsp; · &nbsp; Tauri 2 &nbsp; · &nbsp; React &nbsp; · &nbsp; Java &nbsp; · &nbsp; Vulkan</p>
+<p align="center">Lumen là ứng dụng mở Minecraft Java Edition trên Windows. Bạn có thể tạo nhiều bản chơi riêng, mỗi bản có thế giới, mod và cài đặt riêng.</p>
+<p align="center"><strong>Mục tiêu của Lumen là giúp bạn tìm ra cách chơi mượt hơn trên máy mình mà vẫn giữ được hình ảnh đẹp như cũ.</strong></p>
 <p align="center"><a href="README.md">English</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.vi.md">Tiếng Việt</a></p>
-<p align="center"><a href="#compare">Lumen khác gì các lựa chọn khác?</a> &nbsp; · &nbsp; <a href="#spec">V1</a> &nbsp; · &nbsp; <a href="#runtime">Runtime</a> &nbsp; · &nbsp; <a href="#performance">JVM</a> &nbsp; · &nbsp; <a href="#tests">Ca kiểm thử hồi quy</a> &nbsp; · &nbsp; <a href="#build">Biên dịch và kiểm tra</a></p>
-
-## Bạn có giữ cấu hình nhanh hơn nhưng khựng nhiều hơn?
-
-Một cặp đo thăm dò của Lumen giữ cùng trần heap 4096 MiB. Client xử lý nhiều vòng hơn mỗi giây và dùng ít hơn 475 MiB RAM thường trú. Thế nhưng số vòng kéo dài hơn 50 ms lại tăng từ 1 lên 3.
-
-| A/B | Vòng lặp client/giây | RAM thường trú | Số vòng trên 50 ms |
-| --- | ---: | ---: | ---: |
-| A3 | 249.54 | 1949 MiB | 1 |
-| B4 | 276.70 | 1474 MiB | 3 |
-
-> Giữ A và đo lại. Đây là tốc độ vòng lặp client, không phải FPS hiển thị. Một cặp đo chưa chứng minh được lợi ích của Rust. Một lượt khác trong loạt thử nghiệm từng giảm xuống khoảng 10 vòng/giây mà chưa rõ nguyên nhân.
-
-## Viết lại Java bằng Rust thực sự đem lại điều gì?
-
-Giả sử một dịch vụ backend tiết kiệm 90% tài nguyên sau khi viết lại. Nếu đổi cả ngôn ngữ, cách bố trí dữ liệu và thuật toán cùng lúc, phần nào thực sự tạo ra khác biệt? Với máy chủ, chạy thêm được một tiến trình có thể giảm chi phí. Với người chơi, chỉ một khung hình trễ cũng đủ làm gián đoạn thao tác. Hai bài toán cần thước đo khác nhau.
-
-Với một triệu cặp số nguyên, thí nghiệm Java bên dưới giảm từ 28.000.016 xuống 8.000.056 byte chỉ bằng cách thay mảng record bằng hai mảng nguyên thủy. Nếu mỗi phần tử Rust chiếm 8 byte, phần quản lý Vec chiếm 24 byte và dung lượng vừa đủ, tổng lý thuyết là 8.000.024 byte. Chênh lệch 32 byte này chưa tính chi phí bộ cấp phát. Vì vậy cần so với Java đã tối ưu trước khi chuyển việc sang mã native.
-
-## Vì sao chọn Rust? Java dùng bộ nhớ ở đâu?
-
-**Rust chạy phần launcher.** Khi đọc manifest, tìm thư viện, tính hash và khởi chạy tiến trình, mỗi tệp và vùng đệm có thời gian sử dụng khác nhau. Rust cho phép giải phóng chúng khi chủ sở hữu ra khỏi phạm vi. Tauri kết nối phần này với WebView2. Sau khi Java khởi động, Lumen có thể thoát để trả lại tài nguyên giao diện mà game vẫn chạy.
-
-**Minecraft vẫn chạy trên JVM** để giữ khả năng tương thích với mod Java. Mảng tham chiếu đến nhiều đối tượng nhỏ tốn thêm chỗ cho con trỏ, header và phần căn chỉnh. Cấp phát nhanh có thể khiến GC chạy thường xuyên hơn. Nếu JVM tạm dừng đúng lúc dựng hình, một khung hình có thể bị trễ dù FPS trung bình cao. Cần đối chiếu thời điểm GC với thời gian từng khung hình vì tải GPU hoặc sinh chunk cũng có thể gây khựng.
-
-<a id="compare"></a>
-
-## Lumen khác gì các lựa chọn khác?
-
-| Launcher / Client | Điểm mạnh theo tài liệu | Lợi thế Lumen hướng tới |
-| --- | --- | --- |
-| [Horizon](https://github.com/horizon-rust/horizon/blob/main/docs/native-client.md) | Client Rust chơi được, có công cụ so sánh API đồ họa và tầm nhìn. | Giữ Minecraft trên JVM, cố định chất lượng hình ảnh và đo riêng từng thay đổi. Chỉ chuyển phần đã xác nhận là nút thắt sang Rust để modpack Java có thể giữ renderer riêng khi cần. |
-| [Prism Launcher](https://prismlauncher.org/) | Tách instance, quản lý mod, cấu hình và tài khoản. | Gắn đề xuất heap với đúng lịch sử phiên chơi, cho thấy thay đổi về số khung hình trễ trước khi lưu và cho phép hoàn tác một bước. |
-| [Modrinth App](https://modrinth.com/app) | Tạo, chia sẻ và chơi modpack từ kho Modrinth. | Dùng chung quy trình chẩn đoán cho instance cục bộ và gói từ nhiều nguồn. Loại lịch sử cũ khi dấu nhận dạng bộ mod thay đổi. |
-| [Lunar Client](https://www.lunarclient.com/features) | Mod tích hợp, tự cập nhật và tối ưu ngay trong client. | Đo Vanilla nguyên bản để tách tác động của JVM, rồi đánh giá riêng lợi ích từng thành phần client tùy chọn. |
-
-<a id="spec"></a>
-
-## Đặc tả V1 • So sánh một thay đổi JVM
-
-Trong Hiệu năng → So sánh cấu hình, chọn giảm khựng hoặc tiết kiệm RAM. A là cấu hình đang dùng. B chỉ đổi trần heap hoặc chế độ header gọn. Bấm Chơi bình thường không khởi động benchmark.
-
-1. **Cách ly cảnh đo.** V1 dành cho Windows x64, Vanilla 26.2 và Java 25, không dùng mod, agent, shader hay LumenFrames. Mỗi lượt khôi phục bản sao cùng cảnh tĩnh, cố định góc nhìn, thời tiết, đồ họa, GC và mọi biến khác. Log đo không đưa vào lịch sử tự điều chỉnh.
-
-2. **Lặp lại.** Mở JVM mới, làm nóng 60 giây sau khi cảnh sẵn sàng, lấy ba mẫu F3 + L dài 10 giây. Một cặp chỉ để xem nhanh. Xác nhận theo thứ tự AB, BA, AB hoặc đảo ngược. Loại cặp bị mất tiêu điểm, trùng dữ liệu hoặc thiếu trên 10% mẫu RAM.
-
-3. **Quyết định.** Mục tiêu đã chọn cần giảm ít nhất 10% theo trung vị mức cải thiện của từng cặp về p99 thời gian vòng lặp hoặc RAM thường trú, đồng thời tốt hơn ở ít nhất 2/3 cặp. Tốc độ vòng lặp giảm tối đa 3%, p99 và RAM tăng tối đa 5%. Tần suất vượt 50 ms không được tăng. Đây là ngưỡng nghiệm thu đề xuất.
-
-4. **Lưu hoặc hoàn tác.** Chỉ lưu B khi cấu hình vẫn khớp và người dùng đồng ý. Hoàn tác khôi phục cả chế độ tự động. Khi kết quả thiếu ổn định hoặc thiếu dữ liệu, giữ A và giải thích lý do.
-
-### Ví dụ nghiệm thu tính năng so sánh
-
-P99 giảm 12%, 11%, 9% và các chỉ số khác giữ nguyên → đề xuất B. RAM giảm 15% nhưng tốc độ vòng lặp giảm 6% → giữ A. Hủy phép đo → thế giới, cấu hình và lịch sử GC nguyên vẹn.
-
-<a id="runtime"></a>
-
-## Runtime mục tiêu • Phân công Java, Rust và GPU
-
-**Java giữ trạng thái game.** Lớp kết nối mỏng trên Fabric hoặc NeoForge lấy model tĩnh đã bake, blockstate và tham chiếu atlas sau khi nạp tài nguyên. Nạp lại tài nguyên làm mất hiệu lực mesh cũ. Java tiếp tục xử lý block động, renderer riêng và shader không tương thích. Nếu hai đường vẽ không ghép đúng, trả cả cảnh về renderer gốc.
-
-**Rust tạo mesh theo lô.** Chỉ chuyển các phần chunk đã đổi qua vùng nhớ ngoài heap như MemorySegment. Gắn phiên bản cho tác vụ, bỏ kết quả lỗi thời và chỉ tái sử dụng bộ đệm khi bên đọc đã xong. So Java gốc, Java tối ưu và Rust trên cùng đầu vào, tính cả chi phí truyền và bộ nhớ native.
-
-**GPU lọc hình học khả kiến.** Khi GPU còn dư tải, Vulkan compute lọc đối tượng rồi cấp lệnh vẽ gián tiếp ngay trên GPU, tránh đọc ngược về CPU. Giữ đường CPU nếu đồng bộ tốn hơn phần tiết kiệm, p99 tăng hoặc mất vật thể. Kiểm chứng riêng bộ mod đầy đủ có shader và Vanilla trước khi kích hoạt.
-
----
-
-# Hướng dẫn bản launcher 0.8.1
-
-> Tính năng so sánh và runtime native ở trên là mục tiêu thiết kế. Ảnh, mã nguồn và kiểm thử bên dưới thuộc launcher hiện có. Chưa có kết quả đo tốc độ đối đầu với các sản phẩm khác.
+<p align="center"><a href="#start">Bắt đầu</a> &nbsp; · &nbsp; <a href="#compare">Lumen khác gì các lựa chọn khác?</a> &nbsp; · &nbsp; <a href="#engineering">Dành cho lập trình viên</a></p>
 
 ![Lumen Launcher](website/launcher-start.png)
 
-## Điều gì dễ gặp khi đổi modpack?
+## Vì sao Minecraft báo 120 FPS mà vẫn khựng?
 
-Tối nay bạn muốn thử một modpack mới, ngày mai lại chơi tiếp thế giới cũ. Dùng chung thư mục mods có thể để sót JAR không tương thích. Một mức RAM chung cũng bỏ qua chênh lệch bộ nhớ giữa hai môi trường.
+Bạn quay sang nhìn ngôi làng. Hình ảnh đứng lại một nhịp rồi nhảy sang góc nhìn mới. Nhìn lên góc màn hình, bạn vẫn thấy 120 FPS.
 
-| Vấn đề | Cách Lumen xử lý | Cách kiểm chứng |
-| --- | --- | --- |
-| Đổi loader có thể ảnh hưởng thế giới cũ | Tạo instance từ mẫu, sao chép mod và cấu hình, giữ thế giới ở bản gốc. | So sánh hai thư mục saves trước khi chơi. |
-| JVM từ chối tham số | Thử cấu hình đã lưu trực tiếp với Java trước khi vào game. | Chạy **Kiểm tra JVM** và đọc kết quả. |
-| Phiên cũ làm sai lệch ước lượng RAM | Lọc theo phiên bản game, phiên bản chính của Java và dấu nhận dạng cấu hình. | [history_filter](src/jvm.rs) |
+FPS cho biết mỗi giây game hiển thị bao nhiêu khung hình. Ở 120 FPS ổn định, cứ khoảng 8 mili giây bạn thấy một hình mới. Chỉ cần một lần phải chờ tới 80 mili giây, bạn đã cảm thấy khựng dù những hình sau hiện ra rất nhanh.
+
+## Máy còn dư RAM, có nên cấp thêm cho Minecraft không?
+
+Còn tùy game khựng vì điều gì. Nếu Java liên tục phải dừng để dọn bộ nhớ, cấp thêm RAM có thể hữu ích. Nếu card đồ họa đang bận vẽ bóng đổ, thêm RAM có thể chẳng thay đổi được gì. Để bạn khỏi phải đoán, Lumen dự kiến cho phép thử ngay trên máy mình trước khi lưu.
+
+1. **Chọn điều bạn muốn cải thiện.** Có hôm bạn muốn game bớt khựng. Có hôm bạn lại muốn chừa RAM để vừa chơi vừa gọi Discord với bạn bè.
+2. **Thử hai mức RAM.** Ví dụ, nếu bạn cho phép game dùng tối đa 6 GB, Lumen có thể thử lần lượt 4 GB và 6 GB trên bản sao thế giới của bạn. Mỗi lần thử đều bắt đầu ở cùng vị trí, nhìn về cùng một hướng. Bạn có thể dừng bất cứ lúc nào. Thế giới gốc vẫn nguyên vẹn.
+3. **Xem kết quả rồi quyết định.** Nếu game bớt khựng rõ rệt qua nhiều lần thử ở mức 6 GB, bạn có thể lưu mức đó cho riêng bản đang chơi. Nếu không thấy khác biệt, cứ giữ 4 GB. Lưu rồi vẫn có thể đổi lại.
+
+### Một lần đo thực tế cho thấy điều gì?
+
+Trong một thử nghiệm trước đây, Lumen giữ nguyên giới hạn RAM ở cả hai lượt. Ở lượt sau, game dùng **ít hơn gần nửa GB RAM**, nhưng số lần xử lý chậm lại tăng từ một lên ba. Nếu bạn đang muốn chơi mượt hơn, kết quả này chưa đủ thuyết phục để đổi cài đặt.
+
+<details>
+<summary><strong>Số liệu của hai lượt đo</strong></summary>
+
+| Lượt đo | Số lượt xử lý mỗi giây | RAM game đã dùng | Số lần xử lý lâu hơn 50 mili giây |
+| --- | ---: | ---: | ---: |
+| Lần đầu | 249.54 | 1949 MiB | 1 |
+| Lần sau | 276.70 | 1474 MiB | 3 |
+
+Cả hai lần đều giới hạn ở 4 GiB. Game có thể xử lý xong nhiều việc hơn trong một giây mà màn hình vẫn chưa kịp hiển thị thêm khung hình. Vì vậy, đừng đọc cột thứ hai như chỉ số FPS.
+
+</details>
+
+## Bây giờ tôi dùng Lumen để làm gì?
+
+- **Chơi có hoặc không có mod.** Giữ một bản Minecraft nguyên gốc và một bản có mod. Khi muốn đổi, bạn chỉ cần chọn bản chơi, khỏi phải di chuyển từng tệp.
+- **Tìm và quản lý mod.** Xem các bộ mod, kiểm tra tệp trùng và đọc nhật ký khi game không mở được.
+- **Để Lumen chọn Java và điều chỉnh RAM.** Bạn có thể bật tự chỉnh RAM cho từng bản chơi dựa trên những lần chơi trước. Tính năng so sánh hai cấu hình và client riêng vẫn đang ở giai đoạn thiết kế.
 
 | Tạo instance | Xem nhật ký |
 | :---: | :---: |
 | ![Tạo instance](website/launcher-wizard.png) | ![Xem nhật ký](website/launcher-log.png) |
 
-### Theo dõi một lần khởi chạy trong mã nguồn
+## Minecraft chạy bằng Java, vậy Rust giúp gì?
 
-1. [`ui/api.ts`](ui/api.ts) — Gửi ID instance, thao tác và ngôn ngữ qua IPC của Tauri.
-2. [`src/main.rs`](src/main.rs) — Điều phối yêu cầu và xác định instance.
-3. [`src/engine.rs`](src/engine.rs) — Xác định thư viện và tài nguyên, chuẩn bị tham số JVM rồi chạy Java.
-4. [`src/jvm.rs`](src/jvm.rs) — Khi bật tự điều chỉnh, phân tích log GC cục bộ để tính mức heap cho lần sau.
+Launcher là ứng dụng bạn mở để chọn bản chơi và bấm Chơi. Client là phần game chạy trên máy bạn. Lumen dùng Rust để chuẩn bị tệp và mở game. Sau đó launcher có thể tự đóng để trả lại RAM. Minecraft và các mod vẫn chạy bằng Java.
+
+Đôi khi chỉ cần đổi cách lưu dữ liệu là đã tiết kiệm được RAM. Trong ví dụ bên dưới, cùng một lượng thông tin trước đây cần khoảng 28 MB, sau khi sắp xếp lại chỉ cần khoảng 8 MB. Cả hai cách đều dùng Java.
+
+Về lâu dài, Lumen sẽ tìm xem bước nào làm game chậm. Nếu việc chuẩn bị địa hình để vẽ mất quá nhiều thời gian, nhóm sẽ thử dùng Rust cho riêng bước đó. Nếu card đồ họa còn dư sức, nó có thể giúp chọn những vật thể cần vẽ. Nếu cách mới chậm hơn hoặc làm hình ảnh hiển thị sai, Lumen sẽ quay về cách cũ.
+
+<a id="compare"></a>
+
+## Lumen khác gì các lựa chọn khác?
+
+| | Ứng dụng này giúp gì cho bạn? | Lumen muốn làm thêm điều gì? |
+| --- | --- | --- |
+| [Horizon](https://github.com/horizon-rust/horizon/blob/main/docs/native-client.md) | Thử chơi Minecraft viết bằng Rust và so sánh các chế độ đồ họa. | Tiếp tục chơi bản Java với bộ mod quen thuộc. Chỉ thử Rust cho từng tác vụ và cho phép quay về cách cũ nếu mod hiển thị sai. |
+| [Prism Launcher](https://prismlauncher.org/) | Quản lý nhiều bản Minecraft với mod và cài đặt riêng. | Thử xem đổi mức RAM có giúp từng bản chơi mượt hơn không và hoàn tác nếu cần. |
+| [Modrinth App](https://modrinth.com/app) | Tìm, tạo và chia sẻ các bộ mod. | Kiểm tra nguyên nhân game chậm theo cùng một cách dù bạn tải bộ mod từ nhiều nơi. |
+| [Lunar Client](https://www.lunarclient.com/features) | Chơi với các mod tích hợp sẵn và được cập nhật tự động. | Bắt đầu từ game nguyên bản rồi thử từng thay đổi để biết cái nào thực sự có ích. |
+
+<a id="start"></a>
 
 ## Bắt đầu
 
@@ -136,7 +108,93 @@ Log, ghi chú, ghim, nhóm và máy chủ đánh dấu lưu trong %LOCALAPPDATA%
 
 </details>
 
+---
+
+<a id="engineering"></a>
+
+## Dành cho lập trình viên
+
+<details>
+<summary><strong>Số liệu so sánh Java và Rust</strong></summary>
+
+## Viết lại Java bằng Rust thực sự đem lại điều gì?
+
+Giả sử một dịch vụ backend tiết kiệm 90% tài nguyên sau khi viết lại. Nếu đổi cả ngôn ngữ, cách bố trí dữ liệu và thuật toán cùng lúc, phần nào thực sự tạo ra khác biệt? Với máy chủ, chạy thêm được một tiến trình có thể giảm chi phí. Với người chơi, chỉ một khung hình trễ cũng đủ làm gián đoạn thao tác. Hai bài toán cần thước đo khác nhau.
+
+Với một triệu cặp số nguyên, thí nghiệm Java bên dưới giảm từ 28.000.016 xuống 8.000.056 byte chỉ bằng cách thay mảng record bằng hai mảng nguyên thủy. Nếu mỗi phần tử Rust chiếm 8 byte, phần quản lý Vec chiếm 24 byte và dung lượng vừa đủ, tổng lý thuyết là 8.000.024 byte. Chênh lệch 32 byte này chưa tính chi phí bộ cấp phát. Vì vậy cần so với Java đã tối ưu trước khi chuyển việc sang mã native.
+
+## Vì sao chọn Rust? Java dùng bộ nhớ ở đâu?
+
+**Rust chạy phần launcher.** Khi đọc manifest, tìm thư viện, tính hash và khởi chạy tiến trình, mỗi tệp và vùng đệm có thời gian sử dụng khác nhau. Rust cho phép giải phóng chúng khi chủ sở hữu ra khỏi phạm vi. Tauri kết nối phần này với WebView2. Sau khi Java khởi động, Lumen có thể thoát để trả lại tài nguyên giao diện mà game vẫn chạy.
+
+**Minecraft vẫn chạy trên JVM** để giữ khả năng tương thích với mod Java. Mảng tham chiếu đến nhiều đối tượng nhỏ tốn thêm chỗ cho con trỏ, header và phần căn chỉnh. Cấp phát nhanh có thể khiến GC chạy thường xuyên hơn. Nếu JVM tạm dừng đúng lúc dựng hình, một khung hình có thể bị trễ dù FPS trung bình cao. Cần đối chiếu thời điểm GC với thời gian từng khung hình vì tải GPU hoặc sinh chunk cũng có thể gây khựng.
+
+</details>
+
+<a id="spec"></a>
+
+<details>
+<summary><strong>Cách thiết kế phép so sánh</strong></summary>
+
+## Đặc tả V1 • So sánh một thay đổi JVM
+
+Lumen bắt đầu bằng cài đặt bạn vẫn dùng. Mỗi lần chỉ thử đổi một thứ, chẳng hạn giới hạn RAM hoặc lượng bộ nhớ Java dùng để ghi thông tin về từng đối tượng. Bấm Chơi như mọi ngày sẽ không tự chạy bài đo.
+
+1. **Giữ nguyên cảnh chơi.** Lần đầu, Lumen sẽ hỗ trợ Minecraft 26.2 nguyên bản trên Windows 64 bit với Java 25. Mỗi lượt đều mở cùng một bản sao, đứng yên ở cùng vị trí và giữ nguyên góc nhìn, thời tiết, đồ họa. Lumen không dùng mod hoặc shader trong phép thử này và không dùng kết quả để tự chỉnh RAM cho lần chơi sau.
+
+2. Mỗi lượt đều mở lại game. Khi thế giới đã hiện đầy đủ, chờ 60 giây rồi dùng F3 + L ghi ba đoạn, mỗi đoạn 10 giây. So sánh ba lần, luân phiên xem mức RAM nào được thử trước. Nếu bạn chuyển sang cửa sổ khác, bản ghi bị trùng hoặc thiếu hơn 10% số đo RAM, cần đo lại lần đó.
+
+3. **Khi nào nên đổi?** Giả sử bạn chọn giảm khựng. Lumen xem những lúc game xử lý chậm nhất bằng cách xếp thời gian xử lý từ nhanh đến chậm và lấy mốc 99% (p99). Nếu bạn chọn tiết kiệm RAM, Lumen xem lượng RAM game dùng. Với mục tiêu đã chọn, cài đặt mới cần tốt hơn ở ít nhất hai trong ba lần so sánh và mức cải thiện ở giữa khi xếp ba kết quả phải đạt 10%. Tốc độ xử lý không được giảm quá 3%. Thời gian p99 và mức dùng RAM không được tăng quá 5%. Số lần xử lý quá 50 mili giây mỗi phút cũng không được tăng.
+
+4. Bạn chọn lưu thì Lumen mới áp dụng, sau khi kiểm tra rằng cài đặt chưa bị thay đổi trong lúc thử. Hoàn tác sẽ khôi phục cả chế độ tự chỉnh RAM. Nếu kết quả thiếu ổn định, Lumen sẽ giải thích vì sao nên giữ cài đặt cũ.
+
+### Ví dụ nghiệm thu tính năng so sánh
+
+Nếu những lúc chậm nhất đã nhanh hơn 12%, 11% và 9% qua ba lần thử, còn mọi thứ khác vẫn như cũ, Lumen sẽ đề nghị lưu cài đặt mới. Nếu game dùng ít hơn 15% RAM nhưng chạy chậm đi 6%, Lumen sẽ khuyên bạn giữ nguyên. Nếu bạn hủy giữa chừng, thế giới, cài đặt và lịch sử chơi vẫn như trước.
+
+</details>
+
+<a id="runtime"></a>
+
+<details>
+<summary><strong>Cách client dự kiến chia việc</strong></summary>
+
+## Runtime mục tiêu • Phân công Java, Rust và GPU
+
+**Java giữ trạng thái game.** Lớp kết nối mỏng trên Fabric hoặc NeoForge lấy model tĩnh đã bake, blockstate và tham chiếu atlas sau khi nạp tài nguyên. Nạp lại tài nguyên làm mất hiệu lực mesh cũ. Java tiếp tục xử lý block động, renderer riêng và shader không tương thích. Nếu hai đường vẽ không ghép đúng, trả cả cảnh về renderer gốc.
+
+**Rust tạo mesh theo lô.** Chỉ chuyển các phần chunk đã đổi qua vùng nhớ ngoài heap như MemorySegment. Gắn phiên bản cho tác vụ, bỏ kết quả lỗi thời và chỉ tái sử dụng bộ đệm khi bên đọc đã xong. So Java gốc, Java tối ưu và Rust trên cùng đầu vào, tính cả chi phí truyền và bộ nhớ native.
+
+**GPU lọc hình học khả kiến.** Khi GPU còn dư tải, Vulkan compute lọc đối tượng rồi cấp lệnh vẽ gián tiếp ngay trên GPU, tránh đọc ngược về CPU. Giữ đường CPU nếu đồng bộ tốn hơn phần tiết kiệm, p99 tăng hoặc mất vật thể. Kiểm chứng riêng bộ mod đầy đủ có shader và Vanilla trước khi kích hoạt.
+
+</details>
+
+<details>
+<summary><strong>Điều gì xảy ra khi bấm Chơi?</strong></summary>
+
+## Điều gì dễ gặp khi đổi modpack?
+
+Tối nay bạn muốn thử một modpack mới, ngày mai lại chơi tiếp thế giới cũ. Dùng chung thư mục mods có thể để sót JAR không tương thích. Một mức RAM chung cũng bỏ qua chênh lệch bộ nhớ giữa hai môi trường.
+
+| Vấn đề | Cách Lumen xử lý | Cách kiểm chứng |
+| --- | --- | --- |
+| Đổi loader có thể ảnh hưởng thế giới cũ | Tạo instance từ mẫu, sao chép mod và cấu hình, giữ thế giới ở bản gốc. | So sánh hai thư mục saves trước khi chơi. |
+| JVM từ chối tham số | Thử cấu hình đã lưu trực tiếp với Java trước khi vào game. | Chạy **Kiểm tra JVM** và đọc kết quả. |
+| Phiên cũ làm sai lệch ước lượng RAM | Lọc theo phiên bản game, phiên bản chính của Java và dấu nhận dạng cấu hình. | [history_filter](src/jvm.rs) |
+
+### Theo dõi một lần khởi chạy trong mã nguồn
+
+1. [`ui/api.ts`](ui/api.ts) — Gửi ID instance, thao tác và ngôn ngữ qua IPC của Tauri.
+2. [`src/main.rs`](src/main.rs) — Điều phối yêu cầu và xác định instance.
+3. [`src/engine.rs`](src/engine.rs) — Xác định thư viện và tài nguyên, chuẩn bị tham số JVM rồi chạy Java.
+4. [`src/jvm.rs`](src/jvm.rs) — Khi bật tự điều chỉnh, phân tích log GC cục bộ để tính mức heap cho lần sau.
+
+</details>
+
 <a id="performance"></a>
+
+<details>
+<summary><strong>Cách chọn mức RAM và đo hiệu năng</strong></summary>
 
 ## Java và hiệu năng
 
@@ -179,6 +237,8 @@ Lumen sao lưu options.txt vào lumen-backups trước khi đổi 5 thiết lậ
 LumenFrames-26.2.jar tùy chọn cần Fabric và Java 25. Công cụ đo khoảng cách giữa các lần runTick trên 256 khung hình, bỏ khoảng trên 2 giây và gửi 8 mẫu mỗi lần gọi JNI. Java tính p99 khi Rust không khả dụng. Chỉ số này không đo thời điểm GPU xuất hình.
 
 So sánh sau khi làm nóng JVM trên cùng thế giới, lộ trình, độ phân giải và tầm nhìn. Ghi trung vị và p99 thời gian khung hình, thời gian dừng GC và đỉnh bộ nhớ tiến trình riêng cho Vanilla và bộ mod có shader. Chưa có kết quả chứng minh mức tăng FPS trong game.
+
+</details>
 
 <a id="tests"></a>
 
