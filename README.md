@@ -1,12 +1,42 @@
-# Lumen Launcher 0.8.1 · Windows x64
+<p align="center"><img src="icons/lumen.svg" width="84" height="84" alt="Lumen"></p>
+<h1 align="center">Lumen Launcher</h1>
+<p align="center">Lumen is an independent Windows launcher for Minecraft Java Edition. Keep Vanilla and modded worlds in separate instances, choose a compatible Java runtime and tune each instance from its own GC history.</p>
+<p align="center"><strong>Windows x64</strong> &nbsp; · &nbsp; Rust &nbsp; · &nbsp; Tauri 2 &nbsp; · &nbsp; React &nbsp; · &nbsp; v0.8.1</p>
+<p align="center"><a href="README.md">English</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.vi.md">Tiếng Việt</a></p>
+<p align="center"><a href="#build"><strong>Build from source</strong></a> &nbsp; · &nbsp; <a href="#performance">Java and performance</a> &nbsp; · &nbsp; <a href="#tests">Regression cases</a></p>
 
-[English](README.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Tiếng Việt](README.vi.md)
+![Lumen Launcher](website/launcher-start.png)
 
-[Website](website/) · [GitHub Releases](https://github.com/thanhnhat23/LumenLauncher/releases) · [Issues](https://github.com/thanhnhat23/LumenLauncher/issues)
+## What breaks when you switch packs?
 
-Lumen is an independent, nonprofit launcher for Minecraft Java Edition. It is not affiliated with Mojang or Microsoft.
+You want to try a new pack tonight and return to an existing world tomorrow. A shared mods folder can leave incompatible JARs behind. One global heap limit also assumes both worlds need the same amount of memory.
+
+| Problem | What Lumen does | How to check |
+| --- | --- | --- |
+| A loader update risks an existing save | Create a separate instance from a template. Copy settings and mods while leaving saves behind. | Compare both saves folders before playing. |
+| The selected JVM rejects a flag | Probe Java with the saved configuration before starting the game. | Run **Check JVM** and inspect the result. |
+| An old session suggests a misleading heap size | Filter sessions by game version, Java major and profile fingerprint. | [history_filter](src/jvm.rs) |
+
+| Instance setup | Log viewer |
+| :---: | :---: |
+| ![Instance setup](website/launcher-wizard.png) | ![Log viewer](website/launcher-log.png) |
+
+## Why Rust? Where does Java spend memory?
+
+**Rust runs the launcher.** Resolving libraries, reading manifests, hashing files and starting processes involve many resources with different lifetimes. Rust lets Lumen release file handles and buffers when their owners go out of scope. Tauri connects this code to a WebView2 interface. The launcher can exit after spawning Java, freeing its own UI resources while the game continues.
+
+**Minecraft stays on the JVM.** This preserves the Java mod ecosystem. An array of references to small objects costs space for references, headers and alignment. Rapid allocation can trigger more garbage collections. A pause on the render path can delay a frame even when average FPS looks fine. Compare pause times with frame times before blaming GC. GPU load and chunk generation can cause similar symptoms.
+
+### Follow a launch through the code
+
+1. [`ui/api.ts`](ui/api.ts) — Select an instance and send its ID, action and locale over Tauri IPC.
+2. [`src/main.rs`](src/main.rs) — Dispatch the request and resolve the selected instance.
+3. [`src/engine.rs`](src/engine.rs) — Resolve game libraries and assets, prepare JVM arguments and spawn Java.
+4. [`src/jvm.rs`](src/jvm.rs) — Parse local GC logs to inform the next launch when adaptive tuning is enabled.
 
 ## Get started
+
+> **[Build from source](#build)** → `dist/Lumen.exe`
 
 Extract the ZIP to its own folder. Keep WebView2Loader.dll beside Lumen.exe and launch it. Windows needs Edge WebView2 Runtime and curl.exe. Minecraft and Java are not bundled. Back up worlds first and avoid editing a library from two launchers at once.
 
@@ -16,7 +46,8 @@ New libraries use %APPDATA%/LumenLauncher. If absent, an existing PrismLauncher 
 
 Ctrl+N creates an instance, Ctrl+L opens logs and Esc closes a dialog. Turn off Close Lumen on launch to follow logs or stop a process launched in this session. By default Lumen exits once Java starts, before the game reaches its menu.
 
-## Accounts and skins
+<details>
+<summary><strong>Accounts and skins</strong></summary>
 
 Use the account button to select an offline profile for local play or compatible servers. Keep the old UUID for player data. Lumen reads offline names and UUIDs from accounts.json and saves selected profiles to %LOCALAPPDATA%/LumenLauncher/profiles.json. Without a profile, demo runs in a separate folder.
 
@@ -24,7 +55,10 @@ Microsoft sign-in requires your public application ID, personal account support,
 
 Use a local 64×64 or 64×32 PNG up to 1 MiB or a direct HTTPS image without redirects. Lumen stores `config/offlineskins/<name>.png` with a .bak backup. OfflineSkins for Fabric 26.2 needs Loader 0.19.3+ and Fabric API 0.152.0+26.2. Run /offlineskins list in game. Skins are local.
 
-## Library and content
+</details>
+
+<details>
+<summary><strong>Library and content</strong></summary>
 
 Create a release, snapshot, experimental, beta or alpha instance. Pick a compatible loader. Lumen refreshes meta.prismlauncher.org at startup, hourly and on reconnect. Cached lists stay available. Installed versions do not auto-upgrade. Settings are in lumen.json.
 
@@ -38,6 +72,10 @@ Logs, notes, pins, groups and bookmarks stay under %LOCALAPPDATA%/LumenLauncher.
 
 Library checks covered Minecraft 26.2 with Vanilla, Fabric 0.20.1, Quilt 0.31.0-beta.9, Forge 65.1.10 and NeoForge 26.2.0.95. This does not guarantee gameplay. Older applets, LiteLoader or Forge may need Prism. Direct FTB app imports, custom launch hooks, proxies, in-place pack upgrades, restricted downloads and CurseForge ZIP installation are unsupported.
 
+</details>
+
+<a id="performance"></a>
+
 ## Java and performance
 
 Leave Java blank for automatic selection. Missing Windows x64 runtimes can be downloaded from Mojang using Prism metadata. Select G1 or ZGC manually if needed. Check JVM tests your saved configuration without opening Minecraft.
@@ -48,9 +86,19 @@ The RAM setting caps heap, not total process memory. Initial targets consider 3 
 
 Eligible logs match game, Java major, loader and mod names and sizes, with no rotation, at least 60 seconds and five post-GC samples. Target twice the peak after GC plus 512 MiB, rounded up to 256 MiB. Full GC or P95 above 25 ms favors a 512 MiB increase. History-based decreases require two sessions and are limited to 512 MiB per step. P95 requires 20 pauses.
 
-Lumen backs up options.txt in lumen-backups before changing five graphics settings. Lower distances can affect visibility and farm activity. Check the Iris shader switch separately.
+### Worked example from the heap tests · [`adaptive_budget`](src/jvm.rs)
 
-Optional LumenFrames-26.2.jar requires Fabric and Java 25. It measures runTick intervals over 256 frames, excludes gaps above 2 s and batches 8 samples per JNI call. Java computes p99 if Rust is unavailable. This measures frame pacing, not GPU presentation.
+All inputs below are in MiB. A modded instance previously used a 4096 limit. Its highest live heap after collection was 2300 and a full GC occurred. The user limit is 8192 on a machine with 20000 total and 8000 available.
+
+```text
+cap      = floor256(min(8192, 20000 / 2, 8000 − 2048)) = 5888 MiB
+target   = ceil256(2 × 2300 + 512)                     = 5120 MiB
+next     = min(5888, max(5120, 4096 + 512))           = 5120 MiB
+```
+
+The next launch gets **5120 MiB**. With only 4500 MiB available, the same test yields **2304 MiB**. A capped heap can still be too small for a pack. Free memory or reduce the workload before retrying.
+
+### What the benchmark measures
 
 Java Instrumentation measured one million entries in three runs on Windows x64 with Microsoft OpenJDK 25.0.5.1, G1 and a 256 MiB heap. Values are bytes in a synthetic test and cannot predict game FPS.
 
@@ -60,11 +108,35 @@ Java Instrumentation measured one million entries in three runs on Windows x64 w
 | Three integers per record | 28 000 016 | 28 000 016 |
 | Two integer arrays | 8 000 056 | 8 000 048 |
 
+Compact headers saved **28.6%** for two integers per object and **0%** for three. Alignment consumed the saved bytes in the second case. Two primitive arrays already use about 8 MB with either setting. Changing data layout can matter more than a JVM flag. Lumen does not rewrite Minecraft objects.
+
+[`HeapLayout.java`](HeapLayout.java) · [`bench-layout.ps1`](bench-layout.ps1)
+
+Lumen backs up options.txt in lumen-backups before changing five graphics settings. Lower distances can affect visibility and farm activity. Check the Iris shader switch separately.
+
+Optional LumenFrames-26.2.jar requires Fabric and Java 25. It measures runTick intervals over 256 frames, excludes gaps above 2 s and batches 8 samples per JNI call. Java computes p99 if Rust is unavailable. This measures frame pacing, not GPU presentation.
+
+Compare the same world, route, resolution and view distance after warm-up. Record median and p99 frame times, GC pauses and peak process memory separately for Vanilla and the shader pack. No in-game FPS gain has been established here.
+
+<a id="tests"></a>
+
+## Regression cases
+
+| Test | Input | Expected result |
+| --- | --- | --- |
+| [`adaptive_budget`](src/jvm.rs) | One light session, then two | 4096 → 4096 → 3584 MiB |
+| [`history_filter`](src/jvm.rs) | Java 25 history, Java 21 launch | Ignore the old session |
+| [`skin_rejects_bad_image`](src/content.rs) | Invalid skin PNG | Reject the file |
+| [`qa.mjs`](qa.mjs) | 120 mock mods | Fewer than 25 rows initially rendered |
+
+<a id="build"></a>
+
 ## Build and verify
 
 Close Lumen first. Install Node.js 22.12+, npm, Edge, stable Rust for Windows GNU x64 and MSYS2 UCRT64. The UI uses Tauri 2, React, TypeScript, Tailwind CSS 4 and shadcn/Radix.
 
 ```powershell
+$env:Path = "C:/msys64/ucrt64/bin;" + $env:Path
 npm.cmd ci
 npm.cmd run build
 npm.cmd test
@@ -88,6 +160,14 @@ cargo test --release --locked -j 4 -- --include-ignored
 
 Update English first, then Japanese, Korean and Vietnamese in the same change. Keep locales/ui, locales/rust, website/i18n.js, build messages and all four README files in sync.
 
+## Research idea • Native chunk processing
+
+If profiling identifies mesh construction as a CPU bottleneck, test batching changed sections into shared buffers for Rust workers. Compare CPU time saved against copying, synchronization and GPU upload costs. Keep the Java renderer as a fallback for custom models and shaders. This path is experimental in design only.
+
 ## References
 
 [Prism Launcher](https://prismlauncher.org/) · [CustomPage](https://github.com/PrismLauncher/PrismLauncher/blob/40dc36e340238f6966c5f343d2ecd05712079fbc/launcher/ui/pages/modplatform/CustomPage.cpp) · [ForgeWrapper](https://github.com/PrismLauncher/ForgeWrapper) · [Modrinth](https://modrinth.com/app) · [Modrinth API](https://docs.modrinth.com/api/) · [GDLauncher](https://gdlauncher.com/) · [CurseForge Console](https://support.curseforge.com/support/solutions/articles/9000208346-about-the-curseforge-api-and-how-to-apply-for-a-key) · [shadcn/ui](https://ui.shadcn.com/)
+
+[Website](website/) · [GitHub Releases](https://github.com/thanhnhat23/LumenLauncher/releases) · [Issues](https://github.com/thanhnhat23/LumenLauncher/issues)
+
+Lumen is an independent, nonprofit launcher for Minecraft Java Edition. It is not affiliated with Mojang or Microsoft.

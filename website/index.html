@@ -39,7 +39,7 @@
 </section>
 <section class="wrap experiment" id="bo-nho">
 <div><div class="eyebrow">JAVA 25 EXPERIMENT</div><h2>When do compact headers save memory?</h2><p>A million objects with two integer fields used 28.6% less memory. With a third field, alignment erased the benefit.</p><p>This standalone Java test does not measure Minecraft FPS or RAM savings.</p>
-<a class="release" href="https://github.com/thanhnhat23/LumenLauncher/blob/master/HeapLayout.java">View benchmark code ↗</a></div>
+<a class="release" href="https://github.com/thanhnhat23/LumenLauncher/blob/main/HeapLayout.java">View benchmark code ↗</a></div>
 <div class="measurement"><div class="legend"><span>Compact headers off</span><span>Compact headers on</span></div>
 <div class="barpair"><strong>Two integers</strong><div><div class="track"><i style="width:100%"></i></div><span aria-label="Off">28,000,016 B</span></div><div><div class="track"><i style="width:71.4285877550927%"></i></div><span aria-label="On">20,000,016 B</span></div></div><div class="barpair"><strong>Three integers</strong><div><div class="track"><i style="width:100%"></i></div><span aria-label="Off">28,000,016 B</span></div><div><div class="track"><i style="width:100%"></i></div><span aria-label="On">28,000,016 B</span></div></div><div class="barpair"><strong>Two integer arrays</strong><div><div class="track"><i style="width:28.571612244793002%"></i></div><span aria-label="Off">8,000,056 B</span></div><div><div class="track"><i style="width:28.571583673380758%"></i></div><span aria-label="On">8,000,048 B</span></div></div>
 <small>Microsoft OpenJDK 25.0.5.1 · Windows x64 · G1 · 256 MiB heap. Three identical runs per mode. Instrumentation measured total object and array size.</small></div>

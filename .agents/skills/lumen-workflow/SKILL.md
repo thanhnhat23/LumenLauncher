@@ -7,9 +7,9 @@ description: Apply project-wide branch isolation, shift-left testing, English-fi
 
 ## Isolate every change
 
-Inspect the repository root, working tree, branch, remote and existing work first. Preserve unrelated changes. Create a dedicated branch from the current synchronized master before editing. Use feat/<slug>, fix/<slug>, docs/<slug> or chore/<slug>. Continue an existing branch only for the same unit of work. Give each independently buildable feature its own branch, including independent items in a larger plan. Keep each feature's translations, regression tests and documentation with it. Use separate worktrees for concurrent work.
+Inspect the repository root, working tree, branch, remote and existing work first. Preserve unrelated changes. Create a dedicated branch from the current synchronized main before editing. Use feat/<slug>, fix/<slug>, docs/<slug> or chore/<slug>. Continue an existing branch only for the same unit of work. Give each independently buildable feature its own branch, including independent items in a larger plan. Keep each feature's translations, regression tests and documentation with it. Use separate worktrees for concurrent work. Immediately after creating a branch and before editing, run `git push -u origin HEAD`. Push each subsequent commit to the same branch and verify the remote tip before handoff. If publication fails, report the failure and preserve local work. Never force-push to resolve a conflict.
 
-Do not commit directly to master. Never update master by push, reset, rebase, cherry-pick or another shortcut. Publishing a feature branch does not grant merge permission. Do not post unsolicited PR or issue comments.
+Do not commit directly to main. Never update main by push, reset, rebase, cherry-pick or another shortcut. Publishing a feature branch does not grant merge permission. Do not post unsolicited PR or issue comments.
 
 ## Localize as you go
 
@@ -37,4 +37,4 @@ Inspect git status --short, git diff --check, git diff --cached --check and the 
 
 ## Merge only after explicit approval
 
-Report the branch, tested commit, scope, evidence, localization coverage, remaining risks and cleanup status. A failed, missing or skipped required check blocks merging. A push request, passing CI or previous approval for another revision is insufficient. Wait for explicit owner permission to merge the tested revision into master. If the candidate or integration base changes, recheck the resulting revision and obtain fresh approval. Never enable auto-merge. After an approved merge verify the remote master revision and report it. Deployment requires its own authorization.
+Report the branch, tested commit, scope, evidence, localization coverage, remaining risks and cleanup status. A failed, missing or skipped required check blocks merging. A push request, passing CI or previous approval for another revision is insufficient. Wait for explicit owner permission to merge the tested revision into main. If the candidate or integration base changes, recheck the resulting revision and obtain fresh approval. Never enable auto-merge. After an approved merge verify the remote main revision and report it. Deployment requires its own authorization.
