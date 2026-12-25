@@ -12,7 +12,6 @@ impl Frames {
             return 0;
         }
         self.pos = 0;
-        // nearest rank ceil(0.99 * 256) = 254
         *self.data.select_nth_unstable(253).1
     }
 }

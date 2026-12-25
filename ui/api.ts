@@ -1,3 +1,4 @@
+import { tr, locale } from "./i18n";
 import { invoke } from "@tauri-apps/api/core";
 export type Instance = {
   source?: { site: string; pack: string; release: string };
@@ -39,10 +40,12 @@ export type Args = Record<
   string | boolean | number | { name: string; ip: string }[]
 >;
 export function call<T = string>(op: string, id = "", args: Args = {}) {
-  return invoke<T>("request", { op, id, args });
+  return invoke<T>("request", { op, id, args, locale });
 }
 export function hours(s: number) {
-  return Math.floor(s / 3600) + " giờ " + Math.floor((s % 3600) / 60) + " phút";
+  return (
+    Math.floor(s / 3600) + tr("h") + Math.floor((s % 3600) / 60) + tr("min")
+  );
 }
 export type Run = (
   op: string,
@@ -81,12 +84,12 @@ export type Launch = (
 ) => void;
 export function dateLabel(n?: number) {
   return n
-    ? new Date(n > 1e12 ? n : n * 1000).toLocaleString("vi-VN", {
+    ? new Date(n > 1e12 ? n : n * 1000).toLocaleString(locale, {
         hour: "2-digit",
         minute: "2-digit",
         day: "2-digit",
         month: "2-digit",
         year: "numeric",
       })
-    : "Chưa chơi";
+    : tr("never_played");
 }

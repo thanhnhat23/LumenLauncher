@@ -1,3 +1,4 @@
+import { tr } from "./i18n";
 import { useEffect, useState } from "react";
 import { ArrowLeft, Box, Check, Download, Search } from "lucide-react";
 import { call, type Run } from "./api";
@@ -140,17 +141,17 @@ export function Packs({
           <Search />
           <input
             autoFocus
-            aria-label={"Tìm gói " + site}
+            aria-label={tr("find_packs_on") + site}
             value={query}
             onChange={(e) => search(e.target.value)}
-            placeholder={"Tìm modpack trên " + site}
+            placeholder={tr("find_modpacks_on") + site}
           />
         </label>
       ) : (
         <div className="pack-heading">
           <button
             disabled={busy}
-            aria-label="Quay lại danh sách"
+            aria-label={tr("back_to_list")}
             onClick={() => {
               if (release) select("");
               else pick(undefined);
@@ -164,16 +165,19 @@ export function Packs({
       )}
       {loading ? (
         <p role="status">
-          Đang tải {release ? "danh sách tệp" : pack ? "phiên bản" : site}…
+          {tr("loading_2")}{" "}
+          {release ? tr("file_list") : pack ? tr("versions_2") : site}…
         </p>
       ) : error ? (
         <>
           <p role="alert">{error}</p>
-          <button onClick={() => refresh((v) => v + 1)}>Thử lại</button>
+          <button onClick={() => refresh((v) => v + 1)}>
+            {tr("try_again")}
+          </button>
         </>
       ) : !pack ? (
         <div className="pack-results scroll">
-          {!list.length && <p>Không có gói phù hợp.</p>}
+          {!list.length && <p>{tr("no_matching_packs")}</p>}
           {list.map((p) => (
             <button
               key={p.id}
@@ -203,14 +207,14 @@ export function Packs({
       ) : !release ? (
         <>
           {summary && <p className="pack-summary scroll">{summary}</p>}
-          <strong>Chọn phiên bản</strong>
+          <strong>{tr("select_version")}</strong>
           <div className="pack-results scroll">
-            {!rows.length && <p>Không có phiên bản công khai.</p>}
+            {!rows.length && <p>{tr("no_public_releases")}</p>}
             {rows.map((r) => (
               <button key={r.key} onClick={() => select(r.key)}>
                 <strong>
                   {r.name}
-                  {original?.source?.release === r.key ? " · Đã cài" : ""}
+                  {original?.source?.release === r.key ? tr("installed") : ""}
                 </strong>
                 <small>
                   {[
@@ -233,14 +237,14 @@ export function Packs({
                 <Check /> {item?.name} · Minecraft {plan.mc}
               </strong>
               <p>
-                {plan.loader} {plan.build} · {plan.count} tệp{" "}
+                {plan.loader} {plan.build} · {plan.count} {tr("files")}{" "}
                 {plan.size > 0
                   ? " · " + (plan.size / 1048576).toFixed(1) + " MiB"
                   : ""}
               </p>
             </div>
             <label>
-              Tên instance
+              {tr("instance_name")}
               <input
                 maxLength={90}
                 disabled={busy}
@@ -257,10 +261,10 @@ export function Packs({
                 <div className="line">
                   <span role="status">
                     {cancel
-                      ? "Đang hủy…"
+                      ? tr("canceling")
                       : status.done === plan.count
-                        ? "Đang giải nén…"
-                        : "Đã tải " + status.done + " / " + plan.count}
+                        ? tr("extracting")
+                        : tr("downloaded") + status.done + " / " + plan.count}
                   </span>
                   <button
                     disabled={cancel}
@@ -273,23 +277,20 @@ export function Packs({
                       }
                     }}
                   >
-                    Hủy tải
+                    {tr("cancel_download")}
                   </button>
                 </div>
               </>
             ) : (
               <>
-                <p>
-                  Chỉ cài gói từ tác giả bạn tin tưởng. Lumen tạo instance mới
-                  và giữ nguyên các bản hiện có.
-                </p>
+                <p>{tr("only_install_packs_from_trusted_authors")}</p>
                 <button
                   className="primary"
                   disabled={!name.trim()}
                   onClick={install}
                 >
                   <Download />
-                  Tải và cài đặt
+                  {tr("download_and_install")}
                 </button>
               </>
             )}

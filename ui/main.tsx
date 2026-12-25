@@ -1,3 +1,4 @@
+import { tr, LanguagePicker } from "./i18n";
 import logo from "../icons/lumen.svg?url";
 import { CircleHelp } from "lucide-react";
 import {
@@ -79,12 +80,12 @@ import "./style.css";
 import "./desktop.css";
 const Other = lazy(() => import("./Pages"));
 const pages = [
-  ["Chơi", Gamepad2],
-  ["Thư viện", LibraryBig],
-  ["Quản lý", Boxes],
-  ["Khám phá", Compass],
-  ["Hiệu năng", Gauge],
-  ["Cài đặt", Settings2],
+  ["play", Gamepad2],
+  ["library", LibraryBig],
+  ["manage", Boxes],
+  ["discover", Compass],
+  ["performance", Gauge],
+  ["settings", Settings2],
 ] as const;
 const Accounts = lazy(() => import("./Accounts"));
 document.documentElement.dataset.theme = localStorage.lumenTheme || "mint";
@@ -98,7 +99,7 @@ function App() {
       archived: [],
     }),
     [id, setId] = useState(localStorage.lastInstance || ""),
-    [page, setPage] = useState("Chơi"),
+    [page, setPage] = useState("play"),
     [tab, setTab] = useState("mods");
   const [mods, setMods] = useState<Mod[]>([]),
     [loaded, setLoaded] = useState(false),
@@ -173,7 +174,7 @@ function App() {
       }
       return true;
     } catch (e) {
-      notify("Lỗi · " + String(e));
+      notify(tr("error") + String(e));
       return false;
     } finally {
       lock.current = false;
@@ -183,14 +184,14 @@ function App() {
   function go(name: string) {
     setOptions(false);
     if (editor.some(([v]) => v === name)) {
-      setPage("Quản lý");
+      setPage("manage");
       setTab(name);
     } else setPage(name);
   }
   function choose(instance: string) {
     setServer("");
     setId(instance);
-    go("Chơi");
+    go("play");
   }
   useEffect(() => {
     let alive = true,
@@ -250,7 +251,7 @@ function App() {
         localStorage.closeOnPlay = close ? "no" : "yes";
         setClose(!close);
       }}
-      label="Đóng Lumen khi chơi"
+      label={tr("close_lumen_on_launch")}
     />
   );
   const tools = {
@@ -268,7 +269,7 @@ function App() {
     running,
     make,
   };
-  const nav = page === "Cài đặt" ? "Cài đặt" : page;
+  const nav = page === "settings" ? "settings" : page;
   const playButton = (
     <div className={"play" + (running ? " halt" : "")}>
       <button disabled={!!busy} onClick={() => play()}>
@@ -280,14 +281,14 @@ function App() {
           <Play fill="currentColor" />
         )}
         {busy === "play"
-          ? "Đang mở…"
+          ? tr("launching")
           : running
-            ? "Dừng game"
+            ? tr("stop_game")
             : profile === -1 || lib.profiles.length
-              ? "Chơi ngay"
-              : "Chơi demo"}
+              ? tr("play_now")
+              : tr("play_demo")}
       </button>
-      <Icon label="Tùy chọn khởi chạy" onClick={() => setOptions(true)}>
+      <Icon label={tr("launch_options")} onClick={() => setOptions(true)}>
         <ChevronDown />
       </Icon>
     </div>
@@ -306,13 +307,13 @@ function App() {
       }
       if (
         e.key === "Escape" &&
-        page === "Khám phá" &&
+        page === "discover" &&
         document.querySelector(".project-back")
       ) {
         document.querySelector<HTMLButtonElement>(".project-back")?.click();
         return;
       }
-      if (e.key === "Escape" && page !== "Chơi") go("Chơi");
+      if (e.key === "Escape" && page !== "play") go("play");
     }
     window.addEventListener("keydown", keys, true);
     return () => window.removeEventListener("keydown", keys, true);
@@ -322,11 +323,11 @@ function App() {
       className={
         "desktop " +
         (mini ? "compact " : "") +
-        (page === "Quản lý" ? "editing " : "") +
-        (page === "Chơi" && i ? "is-home" : "")
+        (page === "manage" ? "editing " : "") +
+        (page === "play" && i ? "is-home" : "")
       }
     >
-      <aside className="rail" aria-label="Điều hướng chính">
+      <aside className="rail" aria-label={tr("main_navigation")}>
         <div className="brand" data-tauri-drag-region>
           <img src={logo} alt="" />
           <b>Lumen</b>
@@ -336,34 +337,34 @@ function App() {
             <button
               key={name}
               aria-current={nav === name ? "page" : undefined}
-              disabled={!i && name !== "Thư viện"}
+              disabled={!i && name !== "library"}
               onClick={() => go(name)}
             >
               <I />
-              <span>{name}</span>
+              <span>{tr(name)}</span>
             </button>
           ))}
         </nav>
         <button
           className="add-instance"
-          title="Tạo instance · Ctrl + N"
-          aria-label="Thêm instance"
+          title={tr("create_instance_ctrl_n")}
+          aria-label={tr("add_instance")}
           onClick={() => make("custom")}
         >
           <Plus />
-          <span>Tạo mới</span>
+          <span>{tr("create_new")}</span>
         </button>
         <div className="rail-bottom">
           <button onClick={() => showHelp(true)}>
             <CircleHelp />
-            <span>Trợ giúp</span>
+            <span>{tr("help")}</span>
           </button>
           <small>v0.8.1</small>
         </div>
       </aside>
       <header className="top" data-tauri-drag-region>
         <Icon
-          label={mini ? "Mở rộng thanh bên" : "Thu gọn thanh bên"}
+          label={mini ? tr("expand_sidebar") : tr("collapse_sidebar")}
           onClick={() => {
             localStorage.mini = mini ? "no" : "yes";
             setMini(!mini);
@@ -372,8 +373,8 @@ function App() {
           <PanelLeft />
         </Icon>
         <span className="breadcrumb" data-tauri-drag-region>
-          {page}
-          {i && page !== "Chơi" && page !== "Thư viện" && (
+          {tr(page as (typeof pages)[number][0])}
+          {i && page !== "play" && page !== "library" && (
             <>
               <ChevronRight />
               <strong>{i.name}</strong>
@@ -385,10 +386,11 @@ function App() {
           data-tauri-drag-region
           onDoubleClick={() => getCurrentWindow().toggleMaximize()}
         />
+        <LanguagePicker disabled={!!busy} />
         {busy && <LoaderCircle className="spin" />}
         <button
           className="identity"
-          title="Tài khoản"
+          title={tr("accounts")}
           onClick={() => setAccounts(true)}
         >
           <Brick type={3} />
@@ -399,23 +401,26 @@ function App() {
               {profile === -1
                 ? "Microsoft"
                 : lib.profiles.length
-                  ? "Offline"
+                  ? tr("offline")
                   : "Demo"}
             </small>
           </span>
           <ChevronDown />
         </button>
         <div className="controls">
-          <Icon label="Thu nhỏ" onClick={() => getCurrentWindow().minimize()}>
+          <Icon
+            label={tr("minimize")}
+            onClick={() => getCurrentWindow().minimize()}
+          >
             <Minus />
           </Icon>
           <Icon
-            label="Phóng to hoặc khôi phục"
+            label={tr("maximize_or_restore")}
             onClick={() => getCurrentWindow().toggleMaximize()}
           >
             <Square size={13} />
           </Icon>
-          <Icon label="Đóng" onClick={() => getCurrentWindow().close()}>
+          <Icon label={tr("close")} onClick={() => getCurrentWindow().close()}>
             <X />
           </Icon>
         </div>
@@ -423,18 +428,18 @@ function App() {
       {!ready ? (
         <div className="empty">
           <LoaderCircle className="spin" />
-          Đang mở thư viện
+          {tr("opening_library")}
         </div>
       ) : (
-        <Suspense fallback={<div className="empty">Đang tải…</div>}>
-          {!i || page === "Thư viện" ? (
+        <Suspense fallback={<div className="empty">{tr("loading")}</div>}>
+          {!i || page === "library" ? (
             <LibraryView {...tools} />
-          ) : page === "Chơi" ? (
+          ) : page === "play" ? (
             <Home {...tools} playButton={playButton} loaded={loaded} />
-          ) : page === "Quản lý" ? (
+          ) : page === "manage" ? (
             <div className="studio">
               <aside>
-                <button className="studio-title" onClick={() => go("Chơi")}>
+                <button className="studio-title" onClick={() => go("play")}>
                   <Brick />
                   <span className="truncate">
                     {i.name}
@@ -463,10 +468,16 @@ function App() {
                 <div className="subhead">
                   <h2>{editor.find(([k]) => k === tab)?.[1]}</h2>
                   <div className="flex-1" />
-                  <Icon label="Mở thư mục game" onClick={() => run("folder")}>
+                  <Icon
+                    label={tr("open_game_folder")}
+                    onClick={() => run("folder")}
+                  >
                     <FolderOpen />
                   </Icon>
-                  <Icon label="Cài đặt instance" onClick={() => go("Cài đặt")}>
+                  <Icon
+                    label={tr("instance_settings")}
+                    onClick={() => go("settings")}
+                  >
                     <SlidersHorizontal />
                   </Icon>
                 </div>
@@ -499,18 +510,15 @@ function App() {
       )}
       {making && <NewInstance {...tools} initial={making} />}
       {stop && (
-        <Modal title="Dừng Minecraft?" close={() => confirmStop(false)}>
-          <p>
-            Buộc đóng game có thể mất tiến trình chưa lưu. Nếu có thể, hãy thoát
-            từ menu Minecraft.
-          </p>
+        <Modal title={tr("stop_minecraft")} close={() => confirmStop(false)}>
+          <p>{tr("force_quitting_can_lose_unsaved_progress")}</p>
           <button
             onClick={async () => {
               if (await run("stop", {}, false, running)) setRunning("");
               confirmStop(false);
             }}
           >
-            Buộc dừng
+            {tr("force_quit")}
           </button>
         </Modal>
       )}
@@ -519,27 +527,24 @@ function App() {
           <div className="help-brand">
             <img src={logo} width="54" alt="" />
             <div>
-              <h3>Lumen 0.7</h3>
+              <h3>Lumen 0.8.1</h3>
               <p>Minecraft Java Edition · Windows</p>
             </div>
           </div>
           <div className="line">
-            Tạo hoặc nhập instance<kbd>Ctrl + N</kbd>
+            {tr("create_or_import_an_instance")}
+            <kbd>Ctrl + N</kbd>
           </div>
           <div className="line">
-            Nhật ký Minecraft<kbd>Ctrl + L</kbd>
+            {tr("minecraft_log")}
+            <kbd>Ctrl + L</kbd>
           </div>
           <div className="line">
-            Đóng hộp thoại hoặc về trang Chơi<kbd>Esc</kbd>
+            {tr("close_dialog_or_return_to_play")}
+            <kbd>Esc</kbd>
           </div>
-          <p>
-            Chọn instance trong Thư viện để ghim, đổi nhóm, sao chép và xuất
-            ZIP. Bấm chuột phải để mở tác vụ nhanh.
-          </p>
-          <p>
-            Để xem log và dừng game từ Lumen, tắt “Đóng Lumen khi chơi” trong
-            tùy chọn khởi chạy.
-          </p>
+          <p>{tr("select_a_library_instance_to_pin")}</p>
+          <p>{tr("turn_off_close_lumen_on_launch")}</p>
         </Modal>
       )}
       {accounts && (
@@ -552,25 +557,22 @@ function App() {
         </Suspense>
       )}
       {options && i && (
-        <Modal title="Tùy chọn khởi chạy" close={() => setOptions(false)}>
+        <Modal title={tr("launch_options")} close={() => setOptions(false)}>
           <p>
             {i.name} · {i.loader} · {i.ram} MiB
           </p>
           <label>
-            Địa chỉ máy chủ (tùy chọn)
+            {tr("server_address_optional")}
             <input
               value={server}
               onChange={(e) => setServer(e.target.value)}
-              placeholder="Để trống để vào menu"
+              placeholder={tr("leave_blank_to_open_the_menu")}
             />
           </label>
           {closePref}
-          <p>
-            Đóng cả giao diện và WebView sau khi Java khởi động. Khi tắt tùy
-            chọn này, bạn có thể xem nhật ký trực tiếp trong Quản lý.
-          </p>
+          <p>{tr("close_lumen_and_its_webview_when")}</p>
           <button className="primary" onClick={() => setOptions(false)}>
-            Xong
+            {tr("done")}
           </button>
         </Modal>
       )}
@@ -652,41 +654,43 @@ function ModList({
         <label className="search">
           <Search />
           <input
-            aria-label="Tìm mod"
+            aria-label={tr("find_mods")}
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Tìm mod, ID hoặc tên tệp"
+            placeholder={tr("search_by_mod_id_or_file")}
           />
           {q && (
-            <Icon label="Xóa tìm kiếm" onClick={() => setQ("")}>
+            <Icon label={tr("clear_search")} onClick={() => setQ("")}>
               <X />
             </Icon>
           )}
         </label>
         <Filter value={filter} change={setFilter} />
         <div className="flex-1" />
-        <Icon label="Quét lại" onClick={reload}>
+        <Icon label={tr("rescan")} onClick={reload}>
           <RefreshCw />
         </Icon>
         <Icon
-          label="Mở thư mục mod"
+          label={tr("open_mods_folder")}
           onClick={() => run("folder", { dir: "mods" })}
         >
           <Folder />
         </Icon>
         <button onClick={() => setUpdates(null)}>
           <ArrowDownToLine />
-          Cập nhật
+          {tr("update")}
         </button>
-        <button className="primary" onClick={() => go("Khám phá")}>
+        <button className="primary" onClick={() => go("discover")}>
           <Plus />
-          Thêm mod
+          {tr("add_mods")}
         </button>
       </div>
       <div className="modrow tableheader">
-        <span>Tên mod {loaded && "(" + items.length + ")"}</span>
-        <span>Phiên bản</span>
-        <span>Trạng thái</span>
+        <span>
+          {tr("mod_name")} {loaded && "(" + items.length + ")"}
+        </span>
+        <span>{tr("version")}</span>
+        <span>{tr("status")}</span>
         <span />
       </div>
       <div
@@ -695,9 +699,9 @@ function ModList({
         onScroll={(e) => setScroll(e.currentTarget.scrollTop)}
       >
         {!loaded ? (
-          <div className="empty">Đang đọc các tệp JAR…</div>
+          <div className="empty">{tr("reading_jar_files")}</div>
         ) : !items.length ? (
-          <div className="empty">Không có mod phù hợp.</div>
+          <div className="empty">{tr("no_matching_mods")}</div>
         ) : (
           <div style={{ height: items.length * 62, position: "relative" }}>
             {items
@@ -732,11 +736,11 @@ function ModList({
                   </span>
                   <Switch
                     on={m.active}
-                    label={m.active ? "Đang bật" : "Đã tắt"}
+                    label={m.active ? tr("enabled") : tr("disabled")}
                     onChange={() => setToggle(m)}
                   />
                   <Icon
-                    label={"Chi tiết " + m.title}
+                    label={tr("details_for") + m.title}
                     onClick={() => {
                       setHash("");
                       setDetail(m);
@@ -765,16 +769,17 @@ function ModList({
                   title: detail.title,
                   dir: "mods",
                 });
-                go("Khám phá");
+                go("discover");
               } catch (e) {
                 notify(String(e));
               }
             }}
           >
-            Tra cứu trên Modrinth bằng SHA-512
+            {tr("look_up_sha_512_on_modrinth")}
           </button>
           <p>
-            Phụ thuộc trực tiếp · {detail.deps.join(", ") || "Chưa có dữ liệu"}
+            {tr("direct_dependencies")}{" "}
+            {detail.deps.join(", ") || tr("no_data")}
           </p>
           <button
             onClick={() =>
@@ -783,26 +788,28 @@ function ModList({
                 .catch((e) => notify(String(e)))
             }
           >
-            Tính SHA-256
+            {tr("calculate_sha_256")}
           </button>
           {hash && <code className="break-all">{hash}</code>}
           <button
             onClick={() => run("view", { dir: "mods", file: detail.file })}
           >
             <FolderOpen />
-            Xem tệp
+            {tr("view_file")}
           </button>
         </Modal>
       )}
       {toggle && (
         <Modal
-          title={(toggle.active ? "Tắt " : "Bật ") + toggle.title + "?"}
+          title={
+            (toggle.active ? tr("disable") : tr("enable")) + toggle.title + "?"
+          }
           close={() => setToggle(undefined)}
         >
           <p>
             {toggle.active && deps.length
-              ? "Mod phụ thuộc có thể ngừng hoạt động: " + deps.join(", ")
-              : "Thay đổi áp dụng cho lần mở game tiếp theo."}
+              ? tr("dependent_mods_may_stop_working") + deps.join(", ")
+              : tr("changes_take_effect_next_launch")}
           </p>
           <button
             className="primary"
@@ -812,20 +819,17 @@ function ModList({
                 setToggle(undefined);
             }}
           >
-            Xác nhận
+            {tr("confirm")}
           </button>
         </Modal>
       )}
       {updates !== undefined && (
-        <Modal title="Cập nhật mod" close={() => setUpdates(undefined)}>
+        <Modal title={tr("update_mods")} close={() => setUpdates(undefined)}>
           {updates === null ? (
             <>
-              <p>
-                Gửi SHA-512 các mod đang bật, loader và phiên bản Minecraft tới
-                Modrinth. Bạn sẽ chọn từng bản để cài.
-              </p>
+              <p>{tr("send_enabled_mod_sha_512_hashes")}</p>
               <button className="primary" disabled={checking} onClick={check}>
-                {checking ? "Đang kiểm tra…" : "Kiểm tra"}
+                {checking ? tr("checking") : tr("check")}
               </button>
             </>
           ) : updates.length ? (
@@ -842,12 +846,12 @@ function ModList({
                       setUpdates(undefined);
                   }}
                 >
-                  Cài
+                  {tr("install")}
                 </button>
               </div>
             ))
           ) : (
-            <p>Không tìm thấy phiên bản khác.</p>
+            <p>{tr("no_other_versions_found")}</p>
           )}
         </Modal>
       )}

@@ -24,7 +24,6 @@ function save(key: string, value: unknown) {
   try {
     localStorage.setItem(key, JSON.stringify(value));
   } catch {
-    /* Disk cache in Rust remains available. */
   }
 }
 export const savedGames = () => stored<Games>(gameKey);

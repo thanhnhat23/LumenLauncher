@@ -55,7 +55,7 @@ fn checked(raw: &str) -> R<url::Url> {
         .iter()
         .any(|d| h.ends_with(d)))
     {
-        return Err(format!("Máy chủ tải chưa được hỗ trợ: {h}"));
+        return Err(crate::i18n::render("unsupported_download_host_h", &[&(h)]));
     }
     Ok(u)
 }
@@ -73,23 +73,27 @@ fn response(raw: &str) -> R<ureq::Response> {
             break;
         }
         u = checked(
-            u.join(r.header("Location").ok_or("Thiếu địa chỉ chuyển tiếp")?)
-                .map_err(err)?
-                .as_str(),
+            u.join(
+                r.header("Location")
+                    .ok_or(crate::i18n::text("missing_redirect_address"))?,
+            )
+            .map_err(err)?
+            .as_str(),
         )?;
     }
-    Err("Chuyển tiếp tải gói không hợp lệ".into())
+    Err(crate::i18n::text("invalid_pack_redirect").into())
 }
 fn get(raw: &str) -> R<V> {
     let r = response(raw)?;
     let d: V = serde_json::from_reader(r.into_reader().take(48 << 20)).map_err(err)?;
     if d["error"] == true || d["status"] == "error" {
-        return Err("Kho không tìm thấy gói này".into());
+        return Err(crate::i18n::text("pack_not_found_in_catalog").into());
     }
     Ok(d)
 }
 fn arr<'a>(d: &'a V, k: &str) -> R<&'a Vec<V>> {
-    d[k].as_array().ok_or_else(|| format!("Thiếu dữ liệu {k}"))
+    d[k].as_array()
+        .ok_or_else(|| crate::i18n::render("missing_data_k", &[&(k)]))
 }
 fn s<'a>(d: &'a V, k: &str) -> &'a str {
     d[k].as_str().unwrap_or("")
@@ -102,7 +106,7 @@ fn valid(x: &str) -> R<&str> {
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || b"._-+ ".contains(&b))
     {
-        Err("Mã gói hoặc phiên bản không hợp lệ".into())
+        Err(crate::i18n::text("invalid_pack_id_or_version").into())
     } else {
         Ok(x)
     }
@@ -117,7 +121,7 @@ fn solder(d: &V, id: &str) -> R<String> {
         .unwrap_or("")
         .ends_with(".technicpack.net")
     {
-        return Err("Máy chủ Solder ngoài Technic chưa được hỗ trợ".into());
+        return Err(crate::i18n::text("external_technic_solder_servers_unsupported").into());
     }
     Ok(format!("{base}/modpack/{id}"))
 }
@@ -143,9 +147,15 @@ pub fn search(site: &str, q: &str) -> R<V> {
             let mut rows = vec![];
             for batch in ids.chunks(6) {
                 std::thread::scope(|scope| {
+                    let lang = crate::i18n::current();
                     let handles: Vec<_> = batch
                         .iter()
-                        .map(|k| scope.spawn(move || ftb(&k.to_string())))
+                        .map(|k| {
+                            scope.spawn(move || {
+                                crate::i18n::set(lang);
+                                ftb(&k.to_string())
+                            })
+                        })
                         .collect();
                     for h in handles {
                         if let Ok(Ok(p)) = h.join() {
@@ -155,7 +165,7 @@ pub fn search(site: &str, q: &str) -> R<V> {
                 })
             }
             if rows.is_empty() && !ids.is_empty() {
-                return Err("Không tải được thông tin FTB".into());
+                return Err(crate::i18n::text("cannot_fetch_ftb_details").into());
             }
             rows
         }
@@ -170,7 +180,7 @@ pub fn search(site: &str, q: &str) -> R<V> {
                 .map(|p| json!({"id":p["slug"],"name":p["name"],"image":p["iconUrl"]}))
                 .collect()
         }
-        _ => return Err("Kho không hợp lệ".into()),
+        _ => return Err(crate::i18n::text("invalid_catalog").into()),
     };
     Ok(json!(list))
 }
@@ -202,7 +212,7 @@ pub fn versions(site: &str, id: &str) -> R<V> {
                 let d = get(&solder(&p, id)?)?;
                 for v in arr(&d, "builds")?.iter().rev() {
                     rows.push(
-                        json!({"key":v,"name":v,"kind":if v==&d["recommended"]{"Đề xuất"}else{""}}),
+                        json!({"key":v,"name":v,"kind":if v==&d["recommended"]{crate::i18n::text("recommended")}else{""}}),
                     )
                 }
             } else {
@@ -211,7 +221,7 @@ pub fn versions(site: &str, id: &str) -> R<V> {
             }
             p["description"].clone()
         }
-        _ => return Err("Kho không hợp lệ".into()),
+        _ => return Err(crate::i18n::text("invalid_catalog").into()),
     };
     Ok(json!({"summary":summary,"rows":rows}))
 }
@@ -237,7 +247,7 @@ impl Plan {
             "neoforge" => "NeoForge",
             "quilt" => "Quilt",
             "vanilla" | "" => "Vanilla",
-            _ => return Err(format!("Loader chưa hỗ trợ: {label}")),
+            _ => return Err(crate::i18n::render("unsupported_loader_label", &[&(label)])),
         }
         .into();
         self.build = b.trim_start_matches(&format!("{}-", self.mc)).into();
@@ -256,7 +266,7 @@ impl Plan {
             .to_string();
         let size = d["size"].as_u64().or(d["filesize"].as_u64()).unwrap_or(0);
         if size > 2 << 30 || self.files.len() > 30000 {
-            return Err("Gói quá lớn".into());
+            return Err(crate::i18n::text("pack_too_large").into());
         }
         self.files.push(File {
             url,
@@ -290,7 +300,12 @@ fn plan(site: &str, id: &str, v: &str) -> R<Plan> {
                 let url = match s(f, "download") {
                     "server" => format!("{CDN}/{}", s(f, "url").trim_start_matches('/')),
                     "direct" => s(f, "url").into(),
-                    _ => return Err(format!("Không có quyền tải trực tiếp {}", s(f, "name"))),
+                    _ => {
+                        return Err(crate::i18n::render(
+                            "direct_download_not_allowed_for",
+                            &[&(s(f, "name"))],
+                        ));
+                    }
                 };
                 let dir = match s(f, "type") {
                     "mods" | "mod" => "mods",
@@ -298,7 +313,12 @@ fn plan(site: &str, id: &str, v: &str) -> R<Plan> {
                     "shaderpack" | "shaderpacks" => "shaderpacks",
                     "ic2lib" => "mods/ic2",
                     "extract" if f["extractTo"] == "root" => "",
-                    x => return Err(format!("Thành phần ATLauncher chưa hỗ trợ: {x}")),
+                    x => {
+                        return Err(crate::i18n::render(
+                            "unsupported_atlauncher_component_x",
+                            &[&(x)],
+                        ));
+                    }
                 };
                 p.add(
                     f,
@@ -342,7 +362,7 @@ fn plan(site: &str, id: &str, v: &str) -> R<Plan> {
             let d = tech(id)?;
             if s(&d, "solder").is_empty() {
                 if d["version"] != v {
-                    return Err("Phiên bản đã thay đổi, hãy mở lại gói".into());
+                    return Err(crate::i18n::text("version_changed_reopen_the_pack").into());
                 }
                 p.single = true;
                 p.mc = s(&d, "minecraft").into();
@@ -366,11 +386,11 @@ fn plan(site: &str, id: &str, v: &str) -> R<Plan> {
                 }
             }
         }
-        _ => return Err("Kho không hợp lệ".into()),
+        _ => return Err(crate::i18n::text("invalid_catalog").into()),
     }
     valid(&p.mc)?;
     if p.files.is_empty() {
-        return Err("Gói không có tệp".into());
+        return Err(crate::i18n::text("pack_has_no_files").into());
     }
     Ok(p)
 }
@@ -400,7 +420,7 @@ pub fn progress(cancel: bool) -> V {
 }
 fn active() -> R<()> {
     if STOP.load(Relaxed) {
-        Err("Đã hủy cài gói".into())
+        Err(crate::i18n::text("pack_installation_canceled").into())
     } else {
         Ok(())
     }
@@ -425,7 +445,7 @@ pub(crate) fn relative(raw: &str) -> R<std::path::PathBuf> {
                 || ((n.starts_with("COM") || n.starts_with("LPT")) && n.len() == 4)
         })
     {
-        return Err(format!("Đường dẫn bị từ chối: {raw}"));
+        return Err(crate::i18n::render("path_denied_raw", &[&(raw)]));
     }
     Ok(raw.into())
 }
@@ -448,7 +468,7 @@ fn verify<D: Digest + Default>(path: &Path, hash: &str) -> R<()> {
     {
         Ok(())
     } else {
-        Err("Mã kiểm tra tệp không khớp".into())
+        Err(crate::i18n::text("file_checksum_mismatch").into())
     }
 }
 fn fetch(f: &File, path: &Path) -> R<()> {
@@ -464,26 +484,26 @@ fn fetch(f: &File, path: &Path) -> R<()> {
         }
         bytes += n as u64;
         if bytes > 2 << 30 || (f.size > 0 && bytes > f.size) {
-            return Err("Vượt kích thước tải".into());
+            return Err(crate::i18n::text("download_limit_exceeded").into());
         }
         dst.write_all(&buf[..n]).map_err(err)?
     }
     drop(dst);
     if f.size > 0 && bytes != f.size {
-        return Err("Kích thước không khớp".into());
+        return Err(crate::i18n::text("size_mismatch").into());
     }
     match f.hash.len() {
         0 => Ok(()),
         32 => verify::<md5::Md5>(path, &f.hash),
         40 => verify::<sha1::Sha1>(path, &f.hash),
         64 => verify::<sha2::Sha256>(path, &f.hash),
-        _ => Err("Định dạng checksum lạ".into()),
+        _ => Err(crate::i18n::text("unknown_checksum_format").into()),
     }
 }
 fn extract(path: &Path, game: &Path, budget: &mut u64) -> R<()> {
     let mut zip = zip::ZipArchive::new(fs::File::open(path).map_err(err)?).map_err(err)?;
     if zip.len() > 100000 {
-        return Err("Quá nhiều tệp".into());
+        return Err(crate::i18n::text("too_many_files").into());
     }
     for n in 0..zip.len() {
         active()?;
@@ -493,14 +513,14 @@ fn extract(path: &Path, game: &Path, budget: &mut u64) -> R<()> {
         }
         let to = game.join(relative(item.name().trim_start_matches("./"))?);
         if item.is_symlink() || item.size() > 2 << 30 || item.size() > *budget {
-            return Err("ZIP không an toàn hoặc quá lớn".into());
+            return Err(crate::i18n::text("unsafe_or_oversized_zip").into());
         }
         let size = item.size();
         *budget -= size;
         fs::create_dir_all(to.parent().unwrap()).map_err(err)?;
         let mut dst = fs::File::create(to).map_err(err)?;
         if std::io::copy(&mut (&mut item).take(size + 1), &mut dst).map_err(err)? != size {
-            return Err("ZIP tải thiếu dữ liệu".into());
+            return Err(crate::i18n::text("incomplete_zip_download").into());
         }
     }
     Ok(())
@@ -509,7 +529,7 @@ fn detect(p: &mut Plan, game: &Path) -> R<()> {
     let path = game.join("bin/modpack.jar");
     if !path.exists() {
         if p.single && game.join("mods").exists() {
-            return Err("Không xác định được loader từ ZIP Technic".into());
+            return Err(crate::i18n::text("cannot_detect_loader_in_technic_zip").into());
         }
         return Ok(());
     }
@@ -537,7 +557,7 @@ fn detect(p: &mut Plan, game: &Path) -> R<()> {
             }
         }
     }
-    Err("modpack.jar tùy chỉnh chưa được hỗ trợ".into())
+    Err(crate::i18n::text("custom_modpack_jar_unsupported").into())
 }
 fn materialize(mut p: Plan, tmp: &Path) -> R<()> {
     let game = tmp.join("minecraft");
@@ -551,8 +571,10 @@ fn materialize(mut p: Plan, tmp: &Path) -> R<()> {
     let next = AtomicUsize::new(0);
     let failure = Mutex::new(None);
     std::thread::scope(|scope| {
+        let lang = crate::i18n::current();
         for _ in 0..6 {
             scope.spawn(|| {
+                crate::i18n::set(lang);
                 loop {
                     if STOP.load(Relaxed) || failure.lock().unwrap().is_some() {
                         break;
@@ -566,7 +588,8 @@ fn materialize(mut p: Plan, tmp: &Path) -> R<()> {
                         result = fetch(f, &dest)
                     }
                     if let Err(e) = result {
-                        *failure.lock().unwrap() = Some(format!("Tệp {} {} · {e}", n + 1, f.path));
+                        *failure.lock().unwrap() =
+                            Some(crate::i18n::render("file_e", &[&(n + 1), &(f.path), &(e)]));
                         break;
                     }
                     DONE.fetch_add(1, Relaxed);
@@ -630,7 +653,7 @@ pub fn install(site: &str, id: &str, v: &str, title: &str) -> R<String> {
         .map_err(err)?
         .take()
         .filter(|x| x.0 == key)
-        .ok_or("Hãy chọn lại phiên bản để kiểm tra nguồn tải")?;
+        .ok_or(crate::i18n::text("reselect_the_version_to_verify_its"))?;
     STOP.store(false, Relaxed);
     DONE.store(0, Relaxed);
     COUNT.store(0, Relaxed);
@@ -651,7 +674,7 @@ pub fn install(site: &str, id: &str, v: &str, title: &str) -> R<String> {
     .map_err(err)?;
     active()?;
     fs::rename(&tmp.0, &dst).map_err(err)?;
-    Ok(format!("Đã thêm {}", name(&dst)))
+    Ok(name(&dst))
 }
 #[test]
 fn guard_paths() {

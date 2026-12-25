@@ -1,7 +1,59 @@
 import { preview } from "vite";
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
+
+const locales = ["en", "ja", "ko", "vi"];
+for (const domain of ["ui", "rust"]) {
+  const read = (lang) =>
+    JSON.parse(
+      readFileSync("locales/" + domain + "/" + lang + ".json", "utf8"),
+    );
+  const base = read("en");
+  const slots = (s) => s.match(/\{[^{}]*\}/g) ?? [];
+  for (const lang of locales) {
+    const data = read(lang);
+    assert.deepEqual(Object.keys(data).sort(), Object.keys(base).sort());
+    for (const key in base) {
+      assert.ok(data[key].trim(), [lang, domain, key].join("/"));
+      assert.deepEqual(
+        slots(data[key]),
+        slots(base[key]),
+        [lang, domain, key].join("/"),
+      );
+    }
+  }
+}
+async function checkWebsite(browser) {
+  const site = await browser.newPage();
+  const errors = [];
+  site.on("pageerror", (e) => errors.push(e.message));
+  await site.goto(new URL("./website/index.html", import.meta.url).href);
+  const titles = new Set();
+  for (const lang of locales) {
+    if (lang !== "en") await site.locator("#language").selectOption(lang);
+    await site.waitForFunction(
+      (id) => document.documentElement.lang === id,
+      lang,
+    );
+    await site.waitForLoadState("load");
+    titles.add(await site.title());
+    for (const width of [320, 390, 768, 1280]) {
+      await site.setViewportSize({ width, height: 800 });
+      const overflow = await site.evaluate(
+        () => document.documentElement.scrollWidth - innerWidth,
+      );
+      assert.ok(overflow <= 0, lang + " " + width + " overflow " + overflow);
+    }
+    for (const button of await site.locator("[data-img]").all()) {
+      await button.click();
+      await site.locator("#view").evaluate((img) => img.decode());
+    }
+  }
+  assert.equal(titles.size, 4);
+  assert.deepEqual(errors, []);
+  await site.close();
+}
 
 mkdirSync("target/qa", { recursive: true });
 const server = await preview({
@@ -15,6 +67,7 @@ try {
     args: ["--disable-gpu"],
   });
   const page = await browser.newPage({ viewport: { width: 940, height: 640 } });
+
   page.setDefaultTimeout(12000);
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message) && console.log(e.message));
@@ -158,6 +211,43 @@ try {
     }),
   );
   await page.goto("http://127.0.0.1:4291");
+  await page.getByRole("button", { name: "Play now", exact: true }).waitFor();
+  assert.equal(await page.locator("html").getAttribute("lang"), "en");
+  await page.evaluate(() => (localStorage.lumenLocale = "unknown"));
+  await page.reload();
+  for (const [id, label, play] of [
+    ["en", "", "Play now"],
+    ["ja", "日本語", "今すぐプレイ"],
+    ["ko", "한국어", "지금 플레이"],
+    ["vi", "Tiếng Việt", "Chơi ngay"],
+  ]) {
+    if (label) {
+      await page.locator(".language-picker").click();
+      await page.getByRole("menuitem", { name: label, exact: true }).click();
+    }
+    await page.getByRole("button", { name: play, exact: true }).waitFor();
+    assert.equal(await page.locator("html").getAttribute("lang"), id);
+    if (label)
+      assert.equal(await page.evaluate(() => localStorage.lumenLocale), id);
+    await page.waitForTimeout(350);
+    await page.screenshot({ path: "target/qa/home-" + id + ".png" });
+    if (id === "en") {
+      const press = (name) =>
+        page.getByRole("button", { name, exact: true }).first().click();
+      await press("Manage");
+      await page.locator(".entry").first().waitFor();
+      await press("Minecraft log");
+      await page.getByLabel("Filter logs").fill("hello");
+      await page.waitForTimeout(350);
+      await page.screenshot({ path: "target/qa/en-log.png" });
+      await press("Library");
+      await press("Create instance");
+      await page.getByText("Latest").waitFor();
+      await page.waitForTimeout(350);
+      await page.screenshot({ path: "target/qa/en-wizard.png" });
+      await page.reload();
+    }
+  }
   const click = (name) =>
     page.getByRole("button", { name, exact: true }).first().click();
   const esc = async () => {
@@ -356,10 +446,11 @@ try {
   await page.getByRole("button", { name: "Chơi ngay", exact: true }).click();
   await page.waitForFunction(() => window.ops.includes("plugin:window|close"));
   assert.deepEqual(errors, []);
+  await checkWebsite(browser);
   console.log(
     "PASS 120 mods, scroll, filter, switch, dialogs, files, navigation, close on play (mock IPC)",
   );
 } finally {
   await browser?.close();
-  server.httpServer.close();
+  await server.close();
 }

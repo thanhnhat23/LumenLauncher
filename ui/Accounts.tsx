@@ -1,3 +1,4 @@
+import { tr } from "./i18n";
 import { useEffect, useState } from "react";
 import { call, type Screen, type Library, type Mod } from "./api";
 import { Modal } from "./shared";
@@ -43,7 +44,7 @@ export default function Accounts({
           setOnline(p);
           setProfile(-1);
           setCode("");
-          notify("Đã đăng nhập " + p);
+          notify(tr("signed_in_as") + p);
         } else t = window.setTimeout(poll, 5000);
       } catch (e) {
         if (!stop) {
@@ -61,9 +62,9 @@ export default function Accounts({
   const skin = mods.find((m) => m.id === "offline-skins");
   const current = lib.profiles[profile];
   return (
-    <Modal title="Tài khoản" close={close}>
+    <Modal title={tr("accounts")} close={close}>
       <div className="segments">
-        {["Offline", "Microsoft", "Skin offline"].map((label, k) => (
+        {[tr("offline"), "Microsoft", tr("offline_skin")].map((label, k) => (
           <button key={k} aria-pressed={tab === k} onClick={() => setTab(k)}>
             {label}
           </button>
@@ -91,15 +92,15 @@ export default function Accounts({
                   setProfile(0);
               }}
             >
-              Đặt {current} làm mặc định
+              {tr("set")} {current} {tr("as_default")}
             </button>
           )}
           <label>
-            Tên người chơi mới
+            {tr("new_player_name")}
             <input
               maxLength={16}
               value={name}
-              placeholder="3–16 ký tự, số hoặc _"
+              placeholder={tr("3_16_letters_digits_or_underscores")}
               onChange={(e) => setName(e.target.value)}
             />
           </label>
@@ -114,12 +115,9 @@ export default function Accounts({
             }}
           >
             <UserPlus />
-            Tạo hồ sơ offline
+            {tr("create_offline_profile")}
           </button>
-          <p>
-            Hồ sơ mới có UUID riêng. Chọn lại tên cũ để giữ dữ liệu người chơi
-            trong world.
-          </p>
+          <p>{tr("each_new_profile_gets_a_unique")}</p>
         </>
       ) : tab === 1 ? (
         <>
@@ -127,7 +125,7 @@ export default function Accounts({
             <>
               <h3>{online} · Minecraft Java</h3>
               <button onClick={() => setProfile(-1)} disabled={profile === -1}>
-                {profile === -1 ? "Đang sử dụng" : "Chọn tài khoản"}
+                {profile === -1 ? tr("in_use") : tr("select_account")}
               </button>
               <button
                 onClick={async () => {
@@ -136,52 +134,41 @@ export default function Accounts({
                   setProfile(0);
                 }}
               >
-                Đăng xuất
+                {tr("sign_out")}
               </button>
             </>
           ) : code ? (
             <>
-              <p>
-                Chỉ nhập mã này trên trang Microsoft do bạn mở. Kiểm tra tên ứng
-                dụng trước khi xác nhận.
-              </p>
+              <p>{tr("enter_this_code_only_on_the")}</p>
               <strong className="device">{code}</strong>
               <button
                 className="primary"
                 onClick={() => run("browser", { site: "login" })}
               >
-                Mở Microsoft <ExternalLink />
+                {tr("open_microsoft")} <ExternalLink />
               </button>
-              <p>Đang chờ xác nhận… Giữ hộp thoại này mở.</p>
+              <p>{tr("waiting_for_confirmation_keep_this_window")}</p>
               <button
                 onClick={() => {
                   setCode("");
                   void call("msLogout");
                 }}
               >
-                Hủy
+                {tr("cancel")}
               </button>
             </>
           ) : (
             <>
-              <p>
-                Dùng tài khoản sở hữu Minecraft Java. Phiên chỉ giữ trong bộ nhớ
-                đến khi thoát Lumen. Tắt “Đóng Lumen khi chơi” nếu muốn giữ
-                phiên.
-              </p>
+              <p>{tr("use_an_account_that_owns_minecraft")}</p>
               <label>
-                Application ID công khai của Lumen
+                {tr("lumen_public_application_id")}
                 <input
                   value={client}
                   onChange={(e) => setClient(e.target.value)}
                   placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
                 />
               </label>
-              <p>
-                Cần ứng dụng Microsoft cho phép đăng nhập bằng mã thiết bị và có
-                quyền Minecraft Services. Không nhập mật khẩu hoặc client
-                secret.
-              </p>
+              <p>{tr("the_microsoft_app_needs_device_code")}</p>
               <button
                 className="primary"
                 disabled={pending || !client.trim()}
@@ -201,54 +188,45 @@ export default function Accounts({
                   }
                 }}
               >
-                {pending ? "Đang lấy mã…" : "Đăng nhập bằng Microsoft"}
+                {pending ? tr("getting_code") : tr("sign_in_with_microsoft")}
               </button>
               {error && <p role="alert">{error}</p>}
             </>
           )}
         </>
       ) : !current || !i ? (
-        <p>Chọn instance và hồ sơ offline trước.</p>
+        <p>{tr("select_an_instance_and_offline_profile")}</p>
       ) : (
         <>
           <h3>
             {current} · {i.name}
           </h3>
-          <p>
-            Skin cục bộ qua OfflineSkins. Người chơi khác không tự thấy skin
-            này. Ảnh PNG 64×64 hoặc 64×32, tối đa 1 MiB.
-          </p>
+          <p>{tr("offlineskins_applies_locally_others_may_not")}</p>
           {!skin?.active &&
             (skin ? (
-              <p>Bật OfflineSkins trong tab Mod.</p>
+              <p>{tr("enable_offlineskins_in_mods")}</p>
             ) : i.version === "26.2" && i.loader.startsWith("Fabric") ? (
               <>
-                <p>
-                  Yêu cầu Fabric Loader 0.19.3+ và Fabric API 0.152.0+26.2. Chỉ
-                  cài mod từ nguồn bạn tin tưởng.
-                </p>
+                <p>{tr("requires_fabric_loader_0_19_3")}</p>
                 <button
                   disabled={busy}
                   onClick={() => run("skinMod", {}, true)}
                 >
-                  Cài OfflineSkins từ Modrinth
+                  {tr("install_offlineskins_from_modrinth")}
                 </button>
               </>
             ) : (
-              <p>
-                Chưa có tích hợp tự cài cho bản này. Cần mod tương thích đọc
-                config/offlineskins.
-              </p>
+              <p>{tr("automatic_installation_is_unavailable_for_this")}</p>
             ))}
           <button
             disabled={busy}
             onClick={() => run("skin", { index: profile })}
           >
             <Image />
-            Chọn PNG trên máy
+            {tr("choose_local_png")}
           </button>
           <label>
-            Hoặc liên kết ảnh trực tiếp
+            {tr("or_paste_a_direct_image_url")}
             <input
               type="url"
               placeholder="https://…/skin.png"
@@ -262,9 +240,9 @@ export default function Accounts({
             onClick={() => run("skin", { index: profile, url: url.trim() })}
           >
             <Link2 />
-            Lưu skin từ link
+            {tr("save_skin_from_url")}
           </button>
-          <p>Đóng game trước khi lưu. Lumen sao lưu ảnh cũ dưới đuôi .bak.</p>
+          <p>{tr("close_the_game_first_lumen_backs")}</p>
         </>
       )}
     </Modal>

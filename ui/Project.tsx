@@ -1,3 +1,4 @@
+import { tr, locale } from "./i18n";
 import { useEffect, useState, useMemo } from "react";
 import {
   ChevronLeft,
@@ -58,13 +59,13 @@ const image = (url?: string) =>
   );
 const date = (s?: string) =>
   s && Number.isFinite(Date.parse(s))
-    ? new Date(s).toLocaleDateString("vi-VN")
+    ? new Date(s).toLocaleDateString(locale)
     : "—";
 const sides: Record<string, string> = {
-  required: "Bắt buộc",
-  optional: "Tùy chọn",
-  unsupported: "Không hỗ trợ",
-  unknown: "Chưa rõ",
+  required: tr("required"),
+  optional: tr("optional"),
+  unsupported: tr("unsupported"),
+  unknown: tr("unknown"),
 };
 function Description({ text, html }: { text: string; html: boolean }) {
   const clean = useMemo(() => {
@@ -198,20 +199,20 @@ export function ProjectPage({
   const title = data?.title || card.title;
   const summary = data?.summary || card.description || "";
   const facts = [
-    ["Tác giả", data?.authors?.join(", ") || card.author],
+    [tr("authors"), data?.authors?.join(", ") || card.author],
 
-    ["Cập nhật", date(data?.updated)],
-    ["Phát hành", date(data?.created)],
+    [tr("update"), date(data?.updated)],
+    [tr("published"), date(data?.created)],
 
-    ["Máy người chơi", sides[data?.client || ""]],
-    ["Máy chủ", sides[data?.server || ""]],
+    [tr("client"), sides[data?.client || ""]],
+    [tr("server"), sides[data?.server || ""]],
   ];
   return (
     <article className="project-page">
       <div className="pd-top">
         <button className="project-back" onClick={back}>
           <ChevronLeft />
-          Trở lại
+          {tr("back")}
         </button>
         <span>
           {i.name} <b>/</b> {i.version} · {i.loader}
@@ -230,7 +231,12 @@ export function ProjectPage({
         </div>
         <div className="pd-title">
           <small>
-            {label} · {["Mod", "Modpack", "Gói tài nguyên", "Shader"][kind]}
+            {label} ·{" "}
+            {
+              [tr("mods"), tr("modpack"), tr("resource_packs"), tr("shaders")][
+                kind
+              ]
+            }
           </small>
           <h2>{title}</h2>
           <div className="pd-stats">
@@ -238,31 +244,31 @@ export function ProjectPage({
               <span>
                 <Download />
                 {(data?.downloads ?? card.downloads)?.toLocaleString(
-                  "vi-VN",
+                  locale,
                 )}{" "}
-                lượt tải
+                {tr("downloads")}
               </span>
             )}
             {data?.followers != null && (
               <span>
                 <Heart />
-                {data.followers.toLocaleString("vi-VN")} theo dõi
+                {data.followers.toLocaleString(locale)} {tr("followers")}
               </span>
             )}
           </div>
         </div>
         <button className="primary" onClick={() => select(2)}>
           <Download />
-          Chọn phiên bản
+          {tr("select_version")}
         </button>
         {summary && <p>{summary}</p>}
       </div>
       <div className="pd-tabs">
         {[
-          "Tổng quan",
-          "Thư viện ảnh" + (gallery.length ? " · " + gallery.length : ""),
-          "Phiên bản",
-          "Giấy phép",
+          tr("overview"),
+          tr("gallery") + (gallery.length ? " · " + gallery.length : ""),
+          tr("version"),
+          tr("license"),
         ].map((v, k) => {
           const I = [FileText, Images, Layers3, Scale][k];
           return (
@@ -276,26 +282,30 @@ export function ProjectPage({
       {error && (
         <div className="line" role="alert">
           <p>{error}</p>
-          <button onClick={() => reload((x) => x + 1)}>Thử lại</button>
+          <button onClick={() => reload((x) => x + 1)}>
+            {tr("try_again")}
+          </button>
         </div>
       )}
       {tab === 2 ? (
         <section className="project-releases">
           <p>
-            Lọc theo Minecraft {i.version} · {i.loader}. Kiểm tra nguồn và các
-            phụ thuộc trước khi cài.
+            {tr("filter_by_minecraft")} {i.version} · {i.loader}
+            {tr("check_the_source_and_dependencies_before")}
           </p>
           {cf && kind === 1 ? (
-            <p>ZIP modpack CurseForge chưa được hỗ trợ cài trực tiếp.</p>
+            <p>{tr("direct_installation_of_curseforge_zip_packs")}</p>
           ) : issue ? (
             <div className="line">
               <p>{issue}</p>
-              <button onClick={() => reload((v) => v + 1)}>Thử lại</button>
+              <button onClick={() => reload((v) => v + 1)}>
+                {tr("try_again")}
+              </button>
             </div>
           ) : !files ? (
-            <p>Đang lấy phiên bản…</p>
+            <p>{tr("fetching_versions")}</p>
           ) : !files.length ? (
-            <p>Không có tệp tương thích cho phép tải trực tiếp.</p>
+            <p>{tr("no_compatible_direct_downloads")}</p>
           ) : (
             files.map((v) => (
               <div className="line panel" key={v.filename + v.version}>
@@ -306,7 +316,7 @@ export function ProjectPage({
                   </small>
                   {v.deps?.map((d) => (
                     <button className="plain" key={d} onClick={() => web(d)}>
-                      Cần {d}
+                      {tr("requires")} {d}
                       <ExternalLink />
                     </button>
                   ))}
@@ -328,22 +338,28 @@ export function ProjectPage({
                   }
                 >
                   <Download />
-                  Tải và cài
+                  {tr("download_install")}
                 </button>
               </div>
             ))
           )}
         </section>
       ) : !data && !error ? (
-        <p role="status">Đang tải thông tin từ {label}…</p>
+        <p role="status">
+          {tr("getting_details_from")} {label}…
+        </p>
       ) : tab === 1 ? (
         <div className="project-gallery">
-          {!gallery.length && <p>Chưa có ảnh từ {label}.</p>}
+          {!gallery.length && (
+            <p>
+              {tr("no_images_from")} {label}.
+            </p>
+          )}
           {gallery.map((g, k) => (
             <button
               key={k}
               onClick={() => setZoom(k)}
-              aria-label={"Xem ảnh " + (k + 1)}
+              aria-label={tr("view_image") + (k + 1)}
             >
               <img
                 src={image(g.thumb) ? g.thumb : g.url}
@@ -358,20 +374,15 @@ export function ProjectPage({
       ) : tab === 3 ? (
         <section className="panel">
           <h3>
-            {data?.license ||
-              data?.licenseId ||
-              "Nguồn chưa cung cấp giấy phép"}
+            {data?.license || data?.licenseId || tr("no_license_provided")}
           </h3>
           {data?.licenseId && <code>{data.licenseId}</code>}
           {data?.licenseUrl && (
             <p className="break-all select-text">{data.licenseUrl}</p>
           )}
-          <p>
-            Kiểm tra điều khoản gốc của tác giả trước khi sửa đổi hoặc phân phối
-            lại.
-          </p>
+          <p>{tr("check_the_author_s_terms_before")}</p>
           <button onClick={() => web(id)}>
-            Xem trên {label}
+            {tr("view_on_2")} {label}
             <ExternalLink />
           </button>
         </section>
@@ -386,7 +397,9 @@ export function ProjectPage({
                   <button
                     key={k}
                     aria-label={
-                      k === 0 ? "Mở ảnh nổi bật" : "Phóng to ảnh " + (k + 1)
+                      k === 0
+                        ? tr("open_featured_image")
+                        : tr("enlarge_image") + (k + 1)
                     }
                     onClick={() => setZoom(k)}
                   >
@@ -398,7 +411,9 @@ export function ProjectPage({
                       }}
                     />
                     {k === 2 && gallery.length > 3 ? (
-                      <span>+{gallery.length - 3} ảnh</span>
+                      <span>
+                        +{gallery.length - 3} {tr("images")}
+                      </span>
                     ) : (
                       <Expand />
                     )}
@@ -407,12 +422,12 @@ export function ProjectPage({
               </div>
             )}
             <Description
-              text={data?.body || summary || "Chưa có mô tả."}
+              text={data?.body || summary || tr("no_description_yet")}
               html={cf}
             />
           </section>
           <div className="pd-info">
-            <h3>Thông tin dự án</h3>
+            <h3>{tr("project_details")}</h3>
             {facts.map(([key, value], n) => {
               const Badge = [
                 UsersRound,
@@ -434,9 +449,9 @@ export function ProjectPage({
             <button className="pd-fact pd-license" onClick={() => select(3)}>
               <Scale />
               <div>
-                <small>Giấy phép</small>
+                <small>{tr("license")}</small>
                 <strong>
-                  {data?.licenseId || data?.license || "Chưa công bố"}
+                  {data?.licenseId || data?.license || tr("not_provided")}
                 </strong>
               </div>
             </button>
@@ -449,7 +464,9 @@ export function ProjectPage({
             ) : null}
             {data?.games?.length ? (
               <details>
-                <summary>Minecraft · {data.games.length} bản</summary>
+                <summary>
+                  Minecraft · {data.games.length} {tr("versions_3")}
+                </summary>
                 <p>{data.games.join(", ")}</p>
               </details>
             ) : null}
@@ -461,7 +478,7 @@ export function ProjectPage({
               </div>
             ) : null}
             <button className="pd-source" onClick={() => web(id)}>
-              Xem trên {label}
+              {tr("view_on_2")} {label}
               <ExternalLink />
             </button>
           </div>
@@ -476,11 +493,11 @@ export function ProjectPage({
           />
           {shot.caption && <p>{shot.caption}</p>}
           <div className="line">
-            <button onClick={() => move(-1)} aria-label="Ảnh trước">
+            <button onClick={() => move(-1)} aria-label={tr("previous_image")}>
               <ChevronLeft />
             </button>
             {(zoom || 0) + 1} / {gallery.length}
-            <button onClick={() => move(1)} aria-label="Ảnh sau">
+            <button onClick={() => move(1)} aria-label={tr("next_image")}>
               <ChevronRight />
             </button>
           </div>

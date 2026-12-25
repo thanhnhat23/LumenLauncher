@@ -24,7 +24,7 @@ pub(crate) fn major(java: &Path) -> Option<u64> {
 }
 fn download(target: &Path, v: u64) -> R<PathBuf> {
     if !matches!(v, 8 | 16 | 17 | 21 | 25) {
-        return Err(format!("Hãy chọn Java {v} trong Cài đặt"));
+        return Err(crate::i18n::render("select_java_v_in_settings", &[&(v)]));
     }
     let meta = read_json(agent().get(&format!(
         "https://meta.prismlauncher.org/v1/net.minecraft.java/java{v}.json"
@@ -39,7 +39,10 @@ fn download(target: &Path, v: u64) -> R<PathBuf> {
                 && r["version"]["major"] == v
                 && r["checksum"]["type"] == "sha1"
         })
-        .ok_or(format!("Thiếu Java {v} cho Windows x64"))?;
+        .ok_or(crate::i18n::render(
+            "missing_java_v_for_windows_x64",
+            &[&(v)],
+        ))?;
     fs::create_dir_all(target).map_err(err)?;
     let dir = target.join(format!("java{v}"));
     let stage = target.join(format!(".lumen-jre-{}", uuid::Uuid::new_v4()));
@@ -48,13 +51,16 @@ fn download(target: &Path, v: u64) -> R<PathBuf> {
         let url = rt["url"].as_str().unwrap_or("");
         let h = rt["checksum"]["hash"].as_str().unwrap_or("");
         if !url.starts_with("https://piston-meta.mojang.com/") || h.len() != 40 {
-            return Err("Nguồn Java không hợp lệ".into());
+            return Err(crate::i18n::text("invalid_java_source").into());
         }
         let path = stage.join("runtime.json");
         engine::fetch(url, &path, h)?;
         let manifest: Value = serde_json::from_slice(&fs::read(path).map_err(err)?).map_err(err)?;
         let mut files = vec![];
-        for (key, f) in manifest["files"].as_object().ok_or("Thiếu danh mục Java")? {
+        for (key, f) in manifest["files"]
+            .as_object()
+            .ok_or(crate::i18n::text("missing_java_catalog"))?
+        {
             let out = stage.join(crate::packs::relative(key)?);
             if f["type"] == "directory" {
                 fs::create_dir_all(out).map_err(err)?;
@@ -67,7 +73,10 @@ fn download(target: &Path, v: u64) -> R<PathBuf> {
                 || hash.len() != 40
                 || !hash.bytes().all(|b| b.is_ascii_hexdigit())
             {
-                return Err(format!("Không xác minh được tệp Java {key}"));
+                return Err(crate::i18n::render(
+                    "cannot_verify_java_file_key",
+                    &[&(key)],
+                ));
             }
             if raw["size"] == 0 && hash == "da39a3ee5e6b4b0d3255bfef95601890afd80709" {
                 fs::create_dir_all(out.parent().unwrap()).map_err(err)?;
@@ -78,9 +87,11 @@ fn download(target: &Path, v: u64) -> R<PathBuf> {
         }
         let n = AtomicUsize::new(0);
         std::thread::scope(|scope| -> R<()> {
+            let lang = crate::i18n::current();
             let workers: Vec<_> = (0..5)
                 .map(|_| {
                     scope.spawn(|| -> R<()> {
+                        crate::i18n::set(lang);
                         while let Some((to, url, hash)) = files.get(n.fetch_add(1, Relaxed)) {
                             engine::fetch(url, to, hash)
                                 .or_else(|_| engine::fetch(url, to, hash))?;
@@ -90,13 +101,14 @@ fn download(target: &Path, v: u64) -> R<PathBuf> {
                 })
                 .collect();
             for t in workers {
-                t.join().map_err(|_| "Lỗi tải Java")??
+                t.join()
+                    .map_err(|_| crate::i18n::text("java_download_failed"))??
             }
             Ok(())
         })?;
         let bin = stage.join("bin/javaw.exe");
         if !bin.is_file() || major(&bin) != Some(v) {
-            return Err(format!("Không xác nhận được Java {v}"));
+            return Err(crate::i18n::render("cannot_verify_java_v", &[&(v)]));
         }
         fs::rename(&stage, &dir).map_err(err)?;
         Ok(dir.join("bin/javaw.exe"))
@@ -126,9 +138,9 @@ pub fn resolve(i: &Instance, doc: &Value) -> R<PathBuf> {
         .is_some_and(|x| !x.is_empty())
     {
         if major(&java).is_some() {
-            return Err(format!(
-                "Minecraft {} cần Java {v}. Để trống đường dẫn Java để tự chọn.",
-                i.ver
+            return Err(crate::i18n::render(
+                "minecraft_requires_java_v_clear_the",
+                &[&(i.ver), &(v)],
             ));
         }
         return Ok(java);

@@ -55,12 +55,15 @@ pub(crate) fn fetch(url: &str, path: &Path, hash: &str) -> R<()> {
     .iter()
     .any(|x| url.starts_with(x))
     {
-        return Err(format!("Thiếu {}. Nguồn không hỗ trợ.", name(path)));
+        return Err(crate::i18n::render(
+            "missing_unsupported_source",
+            &[&(name(path))],
+        ));
     }
     let r = ureq::get(url)
         .timeout(Duration::from_secs(70))
         .call()
-        .map_err(|_| format!("Không tải được {}", name(path)))?;
+        .map_err(|_| crate::i18n::render("cannot_download", &[&(name(path))]))?;
     let mut buf = vec![];
     r.into_reader()
         .take(128 * 1024 * 1024)
@@ -69,14 +72,14 @@ pub(crate) fn fetch(url: &str, path: &Path, hash: &str) -> R<()> {
     if buf.is_empty() || (!hash.is_empty() && format!("{:x}", Sha1::digest(&buf)) != hash) {
         return Err(format!("Sai checksum {}", name(path)));
     }
-    fs::create_dir_all(path.parent().ok_or("Đường dẫn lỗi")?).map_err(err)?;
+    fs::create_dir_all(path.parent().ok_or(crate::i18n::text("invalid_path"))?).map_err(err)?;
     let tmp = path.with_extension(format!("{}.part", uuid::Uuid::new_v4()));
     fs::write(&tmp, &buf).map_err(err)?;
     fs::rename(tmp, path).map_err(err)
 }
 pub(crate) fn meta(r: &Path, uid: &str, v: &str) -> R<Value> {
     if !valid(uid) || !valid(v) {
-        return Err("Phiên bản không hợp lệ".into());
+        return Err(crate::i18n::text("invalid_version").into());
     }
     let part = format!("{uid}/{v}.json");
     let p = r.join("meta").join(&part);
@@ -104,14 +107,14 @@ fn allowed(v: &Value) -> bool {
 fn maven(s: &str) -> R<String> {
     if let Some((coord, ext)) = s.split_once('@') {
         if !matches!(ext, "jar" | "zip" | "txt" | "lzma" | "tsrg") {
-            return Err("Định dạng Maven chưa hỗ trợ".into());
+            return Err(crate::i18n::text("unsupported_maven_format").into());
         }
         let path = maven(coord)?;
         return Ok(format!("{}.{}", path.trim_end_matches(".jar"), ext));
     }
     let a: Vec<_> = s.split(':').collect();
     if !(3..=4).contains(&a.len()) || !a.iter().all(|s| valid(s)) {
-        return Err(format!("Maven không hợp lệ {s}"));
+        return Err(crate::i18n::render("invalid_maven_coordinate_s", &[&(s)]));
     }
     Ok(format!(
         "{}/{}/{}/{}-{}{}.jar",
@@ -124,7 +127,9 @@ fn maven(s: &str) -> R<String> {
     ))
 }
 fn library(base: &Path, v: &Value) -> R<PathBuf> {
-    let n = v["name"].as_str().ok_or("Thiếu tên thư viện")?;
+    let n = v["name"]
+        .as_str()
+        .ok_or(crate::i18n::text("missing_library_name"))?;
     let rel = maven(n)?;
     let p = base.join("libraries").join(&rel);
     let artifact = &v["downloads"]["artifact"];
@@ -144,7 +149,7 @@ fn library(base: &Path, v: &Value) -> R<PathBuf> {
     fetch(&url, &p, artifact["sha1"].as_str().unwrap_or(""))?;
     if let Some(size) = artifact["size"].as_u64() {
         if p.metadata().map_err(err)?.len() != size {
-            return Err(format!("Kiểm tra kích thước {n}"));
+            return Err(crate::i18n::render("check_size_of_n", &[&(n)]));
         }
     }
     Ok(p)
@@ -154,7 +159,7 @@ fn assets(root: &Path, doc: &Value) -> R<String> {
     let id = a["id"]
         .as_str()
         .filter(|s| valid(s))
-        .ok_or("Thiếu asset index")?;
+        .ok_or(crate::i18n::text("missing_asset_index"))?;
     let file = root.join("indexes").join(format!("{id}.json"));
     fetch(
         a["url"].as_str().unwrap_or(""),
@@ -163,11 +168,15 @@ fn assets(root: &Path, doc: &Value) -> R<String> {
     )?;
     let d: Value = serde_json::from_str(&read(&file)).map_err(err)?;
     let mut pending = std::collections::BTreeSet::new();
-    for v in d["objects"].as_object().ok_or("Asset index lỗi")?.values() {
+    for v in d["objects"]
+        .as_object()
+        .ok_or(crate::i18n::text("invalid_asset_index"))?
+        .values()
+    {
         let h = v["hash"]
             .as_str()
             .filter(|s| hex(s))
-            .ok_or("Hash asset lỗi")?;
+            .ok_or(crate::i18n::text("invalid_asset_hash"))?;
         let part = format!("{}/{h}", &h[..2]);
         let file = root.join("objects").join(&part);
         if !file.is_file() {
@@ -177,9 +186,11 @@ fn assets(root: &Path, doc: &Value) -> R<String> {
     if !pending.is_empty() {
         let jobs: Vec<_> = pending.into_iter().collect();
         std::thread::scope(|sc| {
+            let lang = crate::i18n::current();
             let mut threads = vec![];
             for group in jobs.chunks(jobs.len().div_ceil(6)) {
                 threads.push(sc.spawn(move || -> R<()> {
+                    crate::i18n::set(lang);
                     for (part, dst, h) in group {
                         fetch(
                             &format!("https://resources.download.minecraft.net/{part}"),
@@ -191,7 +202,8 @@ fn assets(root: &Path, doc: &Value) -> R<String> {
                 }))
             }
             for t in threads {
-                t.join().map_err(|_| "Lỗi luồng assets")??
+                t.join()
+                    .map_err(|_| crate::i18n::text("asset_worker_failed"))??
             }
             Ok::<(), String>(())
         })?;
@@ -242,14 +254,14 @@ pub fn run(
             "java.exe" | "javaw.exe"
         )
     {
-        return Err("Chọn javaw.exe trong Cài đặt".into());
+        return Err(crate::i18n::text("select_javaw_exe_in_settings").into());
     }
     let mut libs = Vec::new();
     let pack: Value = serde_json::from_str(&read(&i.game.parent().unwrap().join("mmc-pack.json")))
         .map_err(err)?;
     let comps = pack["components"]
         .as_array()
-        .ok_or("Thiếu phiên bản game")?;
+        .ok_or(crate::i18n::text("missing_game_version"))?;
     let version = |id: &str| {
         comps
             .iter()
@@ -262,15 +274,15 @@ pub fn run(
             arr.iter()
                 .find(|x| matches!(x["uid"].as_str(), Some("org.lwjgl" | "org.lwjgl3")))
         })
-        .ok_or("Thiếu thông tin LWJGL")?;
+        .ok_or(crate::i18n::text("missing_lwjgl_metadata"))?;
     let component = dep["uid"].as_str().unwrap();
     let lwjgl = version(component)
         .or_else(|| dep["suggests"].as_str())
-        .ok_or("Thiếu LWJGL")?;
+        .ok_or(crate::i18n::text("missing_lwjgl"))?;
     let mut docs = vec![meta(&base, component, lwjgl)?, doc.clone()];
     let mut entry = "net.minecraft.client.main.Main";
     if doc["mainClass"] != entry {
-        return Err("Chưa hỗ trợ phiên bản Minecraft cần applet.".into());
+        return Err(crate::i18n::text("minecraft_applets_are_unsupported").into());
     }
     let mut extra = vec![];
     let mut installer = None;
@@ -284,18 +296,18 @@ pub fn run(
             continue;
         }
         if !crate::catalog::LOADERS.iter().any(|v| v.1 == uid) {
-            return Err(format!("Thành phần chưa hỗ trợ: {uid}"));
+            return Err(crate::i18n::render("unsupported_component_uid", &[&(uid)]));
         }
         count += 1;
         if count > 1 {
-            return Err("Instance có nhiều mod loader".into());
+            return Err(crate::i18n::text("multiple_mod_loaders_in_instance").into());
         }
-        let build = version(uid).ok_or("Thiếu phiên bản loader")?;
+        let build = version(uid).ok_or(crate::i18n::text("loader_version_missing"))?;
         let d = meta(&base, uid, build)?;
         if d["requires"].as_array().into_iter().flatten().any(|v| {
             v["uid"] == "net.minecraft" && v["equals"].as_str().is_some_and(|s| s != i.ver)
         }) {
-            return Err("Loader không khớp bản Minecraft".into());
+            return Err(crate::i18n::text("loader_does_not_match_minecraft").into());
         }
         if matches!(
             uid,
@@ -313,7 +325,7 @@ pub fn run(
                     "io.github.zekerzhayard.forgewrapper.installer.Main"
                 }
                 Some("net.minecraft.launchwrapper.Launch") => "net.minecraft.launchwrapper.Launch",
-                _ => return Err("Lumen chưa hỗ trợ bộ nạp này.".into()),
+                _ => return Err(crate::i18n::text("unsupported_loader").into()),
             };
             extra = fml_args(&d)?;
             for v in d["mavenFiles"]
@@ -331,7 +343,7 @@ pub fn run(
                 }
             }
             if entry.starts_with("io.github") && installer.is_none() {
-                return Err("Thiếu Forge installer".into());
+                return Err(crate::i18n::text("missing_forge_installer").into());
             }
         }
         docs.push(d)
@@ -349,7 +361,9 @@ pub fn run(
             if v["natives"].is_object() {
                 if let Some(win) = v["natives"]["windows"].as_str() {
                     let cls = win.replace("${arch}", "64");
-                    let coordinate = v["name"].as_str().ok_or("Thiếu native")?;
+                    let coordinate = v["name"]
+                        .as_str()
+                        .ok_or(crate::i18n::text("missing_native_library"))?;
                     let jar = library(
                         &base,
                         &json!({"name":format!("{coordinate}:{cls}"),"downloads":{"artifact":v["downloads"]["classifiers"][&cls]},"url":v["url"]}),
@@ -364,7 +378,7 @@ pub fn run(
             let coord = v["name"].as_str().unwrap_or("");
             let a: Vec<_> = coord.split(':').collect();
             if a.len() < 3 {
-                return Err("Thiếu tọa độ Maven".into());
+                return Err(crate::i18n::text("missing_maven_coordinates").into());
             }
             if !seen.insert((a[0], a[1], a.get(3).copied())) {
                 continue;
@@ -440,7 +454,7 @@ pub fn run(
     if mode == "check" {
         let result = cmd.arg("-version").output().map_err(err)?;
         if !result.status.success() {
-            return Err("Java không chạy được".into());
+            return Err(crate::i18n::text("java_failed_to_start").into());
         }
         return Ok(format!(
             "{} • {entry} • {} JAR • assets {index} • {}",
@@ -507,19 +521,25 @@ pub fn run(
     let pid = child.id();
     std::thread::sleep(Duration::from_millis(1250));
     if let Some(exit) = child.try_wait().map_err(err)? {
-        return Err(format!("Game thoát {exit}. Mở log Lumen."));
+        return Err(crate::i18n::render(
+            "game_exited_with_exit_check_lumen",
+            &[&(exit)],
+        ));
     }
     crate::workspace::track(&i.id, child);
-    Ok(format!(
-        "Đã chạy {} • PID {pid} • {}",
-        i.ver,
-        if demo {
-            "Demo riêng"
-        } else if access.is_some() {
-            "Microsoft"
-        } else {
-            "Offline"
-        }
+    Ok(crate::i18n::render(
+        "launched_pid_pid",
+        &[
+            &(i.ver),
+            &(pid),
+            &(if demo {
+                crate::i18n::text("separate_demo")
+            } else if access.is_some() {
+                "Microsoft"
+            } else {
+                "Offline"
+            }),
+        ],
     ))
 }
 #[test]
@@ -544,7 +564,7 @@ fn fml_args(d: &Value) -> R<Vec<String>> {
             let value = words
                 .next()
                 .filter(|v| valid(v))
-                .ok_or("Tham số loader không hợp lệ")?;
+                .ok_or(crate::i18n::text("invalid_loader_argument"))?;
             args.extend([k.to_owned(), value.to_owned()])
         }
     }
@@ -569,7 +589,7 @@ fn extract_dlls(jar: &Path, dir: &Path) -> R<()> {
             continue;
         }
         if file.size() > 67108864 {
-            return Err("Native quá lớn".into());
+            return Err(crate::i18n::text("native_library_too_large").into());
         }
         let dest = dir.join(&filename);
         if dest.is_file() && dest.metadata().map_err(err)?.len() == file.size() {

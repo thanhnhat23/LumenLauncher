@@ -59,7 +59,7 @@ pub fn save(p: &Profile) -> R<String> {
         json!({"accounts":rows}).to_string(),
     )
     .map_err(|e| e.to_string())?;
-    Ok("Đã lưu tên và UUID offline vào Lumen.".into())
+    Ok(crate::i18n::text("saved_offline_name_and_uuid_to").into())
 }
 #[test]
 fn just_offline() {
@@ -73,10 +73,10 @@ pub fn create(name: &str) -> R<String> {
     if !(3..=16).contains(&name.len())
         || !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
     {
-        return Err("Tên 3–16 ký tự A–Z, số hoặc _".into());
+        return Err(crate::i18n::text("use_3_16_letters_a_z").into());
     }
     if load().iter().any(|p| p.name.eq_ignore_ascii_case(name)) {
-        return Err("Đã có tên này".into());
+        return Err(crate::i18n::text("name_already_exists").into());
     }
     save(&Profile {
         name: name.into(),

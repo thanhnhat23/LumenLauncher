@@ -1,3 +1,4 @@
+import { tr } from "./i18n";
 import { useState, useEffect, useRef, useMemo, type ReactNode } from "react";
 import {
   Box,
@@ -73,16 +74,16 @@ type Props = Screen & {
   profile: number;
 };
 export const editor = [
-  ["version", "Phiên bản", Component],
-  ["mods", "Mod", Box],
-  ["resourcepacks", "Gói tài nguyên", Layers],
-  ["shaderpacks", "Shader", Sun],
-  ["saves", "Thế giới", Globe2],
-  ["servers", "Máy chủ", Server],
-  ["screenshots", "Ảnh chụp", Images],
-  ["notes", "Ghi chú", NotebookPen],
-  ["console", "Nhật ký Minecraft", Terminal],
-  ["history", "Log khác", ScrollText],
+  ["version", tr("version"), Component],
+  ["mods", tr("mods"), Box],
+  ["resourcepacks", tr("resource_packs"), Layers],
+  ["shaderpacks", tr("shaders"), Sun],
+  ["saves", tr("worlds"), Globe2],
+  ["servers", tr("server"), Server],
+  ["screenshots", tr("screenshots"), Images],
+  ["notes", tr("notes"), NotebookPen],
+  ["console", tr("minecraft_log"), Terminal],
+  ["history", tr("other_logs"), ScrollText],
 ] as const;
 const themes = [
   ["#9bdb77", "#5dab5c", "#a57148", "#664838"],
@@ -127,7 +128,7 @@ function rows(lib: Library, q: string) {
         .includes(q.trim().toLowerCase())
     )
       continue;
-    const key = i.group || "Chưa phân nhóm";
+    const key = i.group || tr("ungrouped");
     if (!map.has(key)) map.set(key, []);
     map.get(key)!.push(i);
   }
@@ -144,16 +145,22 @@ export function Home(p: Props & { playButton: ReactNode; loaded: boolean }) {
   const active = mods.filter((m) => m.active);
   const icons = active.filter((m) => m.icon).slice(0, 5);
   const links = [
-    ["mods", "Mod", Box, p.loaded ? active.length : null, "Đang bật"],
-    ["resourcepacks", "Gói tài nguyên", Layers, info?.packs, "Trong thư mục"],
+    ["mods", tr("mods"), Box, p.loaded ? active.length : null, tr("enabled")],
+    [
+      "resourcepacks",
+      tr("resource_packs"),
+      Layers,
+      info?.packs,
+      tr("in_folder"),
+    ],
     [
       "shaderpacks",
-      "Shader",
+      tr("shaders"),
       Sun,
       info?.shaders,
-      info?.iris?.active ? "Iris đang bật" : "Trong thư mục",
+      info?.iris?.active ? tr("iris_enabled") : tr("in_folder"),
     ],
-    ["screenshots", "Ảnh chụp", Images, info?.shots, "Ảnh đã lưu"],
+    ["screenshots", tr("screenshots"), Images, info?.shots, tr("saved_images")],
   ] as const;
   return (
     <main className="landing scroll">
@@ -180,25 +187,25 @@ export function Home(p: Props & { playButton: ReactNode; loaded: boolean }) {
             {p.playButton}
             <button onClick={() => go("mods")}>
               <SlidersHorizontal />
-              Quản lý
+              {tr("manage")}
             </button>
-            <Icon label="Thư mục game" onClick={() => run("folder")}>
+            <Icon label={tr("game_folder")} onClick={() => run("folder")}>
               <FolderOpen />
             </Icon>
           </div>
         </div>
         <div className="sky-meta">
-          <span>Chơi lần cuối</span>
+          <span>{tr("last_played")}</span>
           {dateLabel(i.last)}
         </div>
       </section>
       <div className="deck">
         <div className="collection">
           <div className="section-title">
-            <h2>Nội dung của bạn</h2>
-            <button className="text-link" onClick={() => go("Khám phá")}>
+            <h2>{tr("your_content")}</h2>
+            <button className="text-link" onClick={() => go("discover")}>
               <Plus />
-              Thêm nội dung
+              {tr("add_content")}
             </button>
           </div>
           <div className="landing-list">
@@ -236,9 +243,9 @@ export function Home(p: Props & { playButton: ReactNode; loaded: boolean }) {
         </div>
         <div className="recent">
           <div className="section-title">
-            <h2>Thế giới gần đây</h2>
+            <h2>{tr("recent_worlds")}</h2>
             <button className="text-link" onClick={() => go("saves")}>
-              Xem tất cả
+              {tr("view_all")}
               <ArrowRight />
             </button>
           </div>
@@ -262,28 +269,28 @@ export function Home(p: Props & { playButton: ReactNode; loaded: boolean }) {
               <button className="worldrow" onClick={() => go("saves")}>
                 <Brick />
                 <span>
-                  {info ? "Chưa có thế giới" : "Đang đọc thế giới…"}
-                  <small>Mở thư mục lưu game</small>
+                  {info ? tr("no_worlds_yet") : tr("reading_worlds")}
+                  <small>{tr("open_saves_folder")}</small>
                 </span>
                 <ChevronRight />
               </button>
             )}
           </div>
           <div className="section-title shortcuts">
-            <h2>Truy cập nhanh</h2>
+            <h2>{tr("quick_access")}</h2>
           </div>
           <div className="quick">
             {[editor[5], editor[8], editor[7]].map(([id, title, I]) => (
               <button key={id} onClick={() => go(id)}>
                 <I />
-                {id === "console" ? "Nhật ký" : title}
+                {id === "console" ? tr("logs") : title}
               </button>
             ))}
           </div>
         </div>
       </div>
       {switching && (
-        <Modal title="Chọn instance" close={() => show(false)}>
+        <Modal title={tr("select_instance")} close={() => show(false)}>
           {lib.instances.map((x) => (
             <button
               key={x.id}
@@ -304,19 +311,19 @@ export function Home(p: Props & { playButton: ReactNode; loaded: boolean }) {
             }}
           >
             <Plus />
-            Tạo instance
+            {tr("create_instance")}
           </button>
         </Modal>
       )}
       {world && (
         <Modal title={world} close={() => setWorld("")}>
           <p>
-            {i.name} · {i.loader}. Vào thẳng thế giới cần Minecraft hỗ trợ Quick
-            Play.
+            {i.name} · {i.loader}
+            {tr("opening_a_world_directly_requires_minecraft")}
           </p>
           <button onClick={() => run("world", { file: world })}>
             <Archive />
-            Sao lưu ZIP
+            {tr("back_up_zip")}
           </button>
           <button
             disabled={
@@ -329,7 +336,7 @@ export function Home(p: Props & { playButton: ReactNode; loaded: boolean }) {
             }}
           >
             <Play />
-            Vào thế giới
+            {tr("enter_world")}
           </button>
         </Modal>
       )}
@@ -362,16 +369,16 @@ export function LibraryView(p: Props) {
       <section className="shelves scroll">
         <div className="line">
           <h2>
-            Thư viện <em>{lib.instances.length}</em>
+            {tr("library")} <em>{lib.instances.length}</em>
           </h2>
           <div className="flex gap-2">
             <button onClick={() => make("import")}>
               <FolderInput />
-              Nhập gói
+              {tr("import_pack")}
             </button>
             <button className="primary" onClick={() => make("custom")}>
               <Plus />
-              Tạo instance
+              {tr("create_instance")}
             </button>
           </div>
         </div>
@@ -379,13 +386,13 @@ export function LibraryView(p: Props) {
           <label className="search flex-1">
             <Search />
             <input
-              placeholder="Tìm theo tên, nhóm, phiên bản hoặc loader"
+              placeholder={tr("search_name_group_version_or_loader")}
               value={q}
               onChange={(e) => search(e.target.value)}
             />
           </label>
           <Icon
-            label={grid ? "Dạng danh sách" : "Dạng lưới"}
+            label={grid ? tr("list_view") : tr("grid_view")}
             onClick={() => {
               localStorage.shelf = grid ? "list" : "grid";
               layout(!grid);
@@ -393,18 +400,19 @@ export function LibraryView(p: Props) {
           >
             {grid ? <List /> : <Grid2X2 />}
           </Icon>
-          <Icon label="Thư mục instance" onClick={() => run("instancesFolder")}>
+          <Icon
+            label={tr("instance_folder")}
+            onClick={() => run("instancesFolder")}
+          >
             <FolderOpen />
           </Icon>
-          <Icon label="Quét thư viện" onClick={reload}>
+          <Icon label={tr("scan_library")} onClick={reload}>
             <RefreshCw />
           </Icon>
         </div>
         {!all.length && (
           <p>
-            {q
-              ? "Không tìm thấy instance."
-              : "Tạo mới hoặc nhập gói để bắt đầu."}
+            {q ? tr("instance_not_found") : tr("create_or_import_a_pack_to")}
           </p>
         )}
         {groups.map(([key, items]) => (
@@ -436,7 +444,7 @@ export function LibraryView(p: Props) {
                     onContextMenu={(e) => {
                       e.preventDefault();
                       pickId(v.id);
-                      open("Tác vụ");
+                      open(tr("actions"));
                     }}
                   >
                     <Brick type={j} />
@@ -453,22 +461,22 @@ export function LibraryView(p: Props) {
             )}
           </section>
         ))}
-        {!!lib.archived.length && <h3>Đã lưu trữ</h3>}
+        {!!lib.archived.length && <h3>{tr("archived")}</h3>}
         {lib.archived.map((v) => (
           <div className="line" key={v}>
             {v}
             <button onClick={() => run("restore", { file: v }, true)}>
-              Khôi phục
+              {tr("restore")}
             </button>
           </div>
         ))}
         <div className="library-footer">
           <button className="text-link" onClick={() => run("vault")}>
             <Archive />
-            Bản sao lưu
+            {tr("backups")}
           </button>
           <span>
-            Tổng thời gian ·{" "}
+            {tr("total_time_2")}{" "}
             {hours(lib.instances.reduce((a, b) => a + b.seconds, 0))}
           </span>
         </div>
@@ -490,80 +498,80 @@ export function LibraryView(p: Props) {
             onClick={() => play(x.id)}
           >
             <Play fill="currentColor" />
-            Chơi
+            {tr("play")}
           </button>
           <button onClick={() => pick(p, x)}>
             <SlidersHorizontal />
-            Quản lý instance
+            {tr("manage_instance")}
           </button>
           <button onClick={() => choose(x.id)}>
             <ArrowUpRight />
-            Trang chơi
+            {tr("play_page")}
           </button>
           <button onClick={() => run("folder", {}, false, x.id)}>
             <FolderOpen />
-            Thư mục
+            {tr("folder")}
           </button>
           <button onClick={() => store("pin", !x.pin)}>
             <Pin />
-            {x.pin ? "Bỏ ghim" : "Ghim lên đầu"}
+            {x.pin ? tr("unpin") : tr("pin_to_top")}
           </button>
           <button
             onClick={() => {
               setGroup(x.group || "");
-              open("Đổi nhóm");
+              open(tr("change_group"));
             }}
           >
             <Layers />
-            Đổi nhóm
+            {tr("change_group")}
           </button>
           <button
             onClick={() => {
               setGroup(x.name);
-              open("Đổi tên");
+              open(tr("rename"));
             }}
           >
             <Pencil />
-            Đổi tên
+            {tr("rename")}
           </button>
           {x.source && (
             <button onClick={() => make("source:" + x.id)}>
               <Download />
-              Phiên bản modpack
+              {tr("modpack_version")}
             </button>
           )}
           <button onClick={() => run("shortcut", {}, false, x.id)}>
             <SquareArrowOutUpRight />
-            Tạo lối tắt offline
+            {tr("create_offline_shortcut")}
           </button>
           <button onClick={() => run("duplicate", {}, true, x.id)}>
             <Copy />
-            Sao chép
+            {tr("copy")}
           </button>
           <button
-            title="Sao chép cấu hình và mod, bỏ qua thế giới và ảnh chụp"
+            title={tr("copy_settings_and_mods_without_worlds")}
             disabled={busy}
             onClick={() => run("template", {}, true, x.id)}
           >
             <Layers />
-            Tạo từ mẫu này
+            {tr("use_as_template")}
           </button>
           <button onClick={() => run("export", {}, false, x.id)}>
             <Download />
-            Xuất ZIP
+            {tr("export_zip")}
           </button>
-          <button onClick={() => open("Lưu trữ instance")}>
+          <button onClick={() => open(tr("archive_instance"))}>
             <Archive />
-            Lưu trữ
+            {tr("archive")}
           </button>
         </aside>
       )}
       {modal && x && (
         <Modal title={modal + " · " + x.name} close={() => open("")}>
-          {modal === "Đổi tên" ? (
+          {modal === tr("rename") ? (
             <>
               <label>
-                Tên hiển thị trong Lumen
+                {tr("name_shown_in_lumen")}
                 <input
                   maxLength={60}
                   autoFocus
@@ -571,23 +579,23 @@ export function LibraryView(p: Props) {
                   onChange={(e) => setGroup(e.target.value)}
                 />
               </label>
-              <p>Để trống để dùng tên gốc của instance. Thư mục giữ nguyên.</p>
+              <p>{tr("leave_blank_for_the_original_name")}</p>
               <button
                 className="primary"
                 onClick={() => store("alias", group.trim())}
               >
-                Lưu
+                {tr("save")}
               </button>
             </>
-          ) : modal === "Đổi nhóm" ? (
+          ) : modal === tr("change_group") ? (
             <>
               <label>
-                Nhóm
+                {tr("group")}
                 <input
                   autoFocus
                   value={group}
                   onChange={(e) => setGroup(e.target.value)}
-                  placeholder="Để trống để bỏ nhóm"
+                  placeholder={tr("leave_blank_to_remove_group")}
                 />
               </label>
               {[
@@ -601,40 +609,37 @@ export function LibraryView(p: Props) {
                 className="primary"
                 onClick={() => store("group", group.trim())}
               >
-                Lưu
+                {tr("save")}
               </button>
             </>
-          ) : modal === "Tác vụ" ? (
+          ) : modal === tr("actions") ? (
             <>
-              <button onClick={() => pick(p, x)}>Quản lý</button>
+              <button onClick={() => pick(p, x)}>{tr("manage")}</button>
               <button onClick={() => run("folder", {}, false, x.id)}>
-                Thư mục
+                {tr("folder")}
               </button>
               <button
                 onClick={() => {
                   setGroup(x.group || "");
-                  open("Đổi nhóm");
+                  open(tr("change_group"));
                 }}
               >
-                Đổi nhóm
+                {tr("change_group")}
               </button>
               <button onClick={() => store("pin", !x.pin)}>
-                {x.pin ? "Bỏ ghim" : "Ghim"}
+                {x.pin ? tr("unpin") : "Ghim"}
               </button>
             </>
           ) : (
             <>
-              <p>
-                Di chuyển khỏi thư viện dùng chung. Bạn có thể khôi phục lại ở
-                cuối danh sách.
-              </p>
+              <p>{tr("move_out_of_the_shared_library")}</p>
               <button
                 disabled={busy}
                 onClick={async () => {
                   if (await run("archive", {}, true, x.id)) open("");
                 }}
               >
-                Lưu trữ
+                {tr("archive")}
               </button>
             </>
           )}
@@ -664,10 +669,10 @@ export function NewInstance(p: Props & { initial: string }) {
   };
   return (
     <Modal
-      title="Tạo instance"
+      title={tr("create_instance")}
       close={() => {
         if (!installing) close();
-        else p.notify("Hãy hủy tải trước khi đóng.");
+        else p.notify(tr("cancel_the_download_before_closing"));
       }}
     >
       <div className="creator">
@@ -677,16 +682,16 @@ export function NewInstance(p: Props & { initial: string }) {
             onClick={() => set("custom")}
           >
             <Component />
-            Tùy chỉnh
+            {tr("custom")}
           </button>
           <button
             aria-pressed={mode === "import"}
             onClick={() => set("import")}
           >
             <FolderInput />
-            Nhập gói
+            {tr("import_pack")}
           </button>
-          <small>Kho modpack</small>
+          <small>{tr("modpack_catalog")}</small>
           {providers.map((v, j) => (
             <button key={v} aria-pressed={mode === v} onClick={() => set(v)}>
               <span aria-hidden="true" className={"vendor v" + j}>
@@ -723,32 +728,32 @@ export function NewInstance(p: Props & { initial: string }) {
                   <h2>{mode}</h2>
                   <p>
                     {mode === "Modrinth"
-                      ? "Tải gói .mrpack hoặc chọn trực tiếp trong Khám phá."
-                      : "Mở danh mục của nhà cung cấp. Để nhập vào Lumen, dùng bản xuất ZIP theo định dạng Prism hoặc MRPACK."}
+                      ? tr("download_a_mrpack_or_choose_one")
+                      : tr("open_the_provider_catalog_import_a")}
                   </p>
                   <div className="flex gap-2">
                     <button onClick={() => p.run("providers", { site: mode })}>
-                      Mở {mode}
+                      {tr("open")} {mode}
                       <ExternalLink />
                     </button>
                     {p.i && ["Modrinth", "CurseForge"].includes(mode) && (
                       <button
                         onClick={() => {
                           sessionStorage.discovery = mode;
-                          p.go("Khám phá");
+                          p.go("discover");
                           close();
                         }}
                       >
-                        Khám phá modpack
+                        {tr("discover_modpacks")}
                       </button>
                     )}
                   </div>
                 </>
               )}
               <label>
-                Gói ZIP Prism hoặc MRPACK
+                {tr("prism_zip_or_mrpack")}
                 <input
-                  placeholder="Đường dẫn tới tệp"
+                  placeholder={tr("file_path")}
                   value={file}
                   onChange={(e) => change(e.target.value)}
                 />
@@ -756,7 +761,7 @@ export function NewInstance(p: Props & { initial: string }) {
               <div className="line">
                 <button onClick={choose}>
                   <FolderOpen />
-                  Chọn tệp
+                  {tr("choose_file")}
                 </button>
                 <button
                   className="primary"
@@ -765,23 +770,19 @@ export function NewInstance(p: Props & { initial: string }) {
                     if (await p.run("import", { file, group }, true)) close();
                   }}
                 >
-                  Nhập vào thư viện
+                  {tr("import_to_library")}
                 </button>
               </div>
-              <p>
-                Chỉ nhập gói từ nguồn tin cậy. Không nhập trực tiếp định dạng
-                ZIP riêng của CurseForge. Chọn kho bên trái để cài trực tiếp từ
-                FTB, ATLauncher hoặc Technic.
-              </p>
+              <p>{tr("import_only_trusted_packs_curseforge_zip")}</p>
             </>
           )}
           <label className="group-entry">
-            Nhóm
+            {tr("group")}
             <input
               disabled={installing}
               maxLength={48}
               value={group}
-              placeholder="Chưa phân nhóm"
+              placeholder={tr("ungrouped")}
               onChange={(e) => groupBy(e.target.value)}
             />
           </label>
@@ -863,14 +864,14 @@ function ConsolePane({ i, notify, run, tab }: Props & { tab: string }) {
     <div className="logpage">
       {draft !== undefined && (
         <Modal
-          title="Chia sẻ nhật ký"
+          title={tr("share_log")}
           close={() => {
             if (!sending) review(undefined);
           }}
         >
           {link ? (
             <>
-              <p>Liên kết đã tạo</p>
+              <p>{tr("link_created")}</p>
               <input
                 readOnly
                 value={link}
@@ -881,22 +882,18 @@ function ConsolePane({ i, notify, run, tab }: Props & { tab: string }) {
                   try {
                     await navigator.clipboard.writeText(link);
                     review(undefined);
-                    notify("Đã sao chép liên kết");
+                    notify(tr("link_copied"));
                   } catch {
-                    notify("Chọn liên kết để sao chép");
+                    notify(tr("select_link_to_copy"));
                   }
                 }}
               >
-                Sao chép liên kết
+                {tr("copy_link")}
               </button>
             </>
           ) : (
             <>
-              <p>
-                Chỉ nội dung dưới đây sẽ được gửi tới mclo.gs. Bất kỳ ai có liên
-                kết đều có thể đọc. Xóa tên, IP và dữ liệu riêng tư trước khi
-                gửi.
-              </p>
+              <p>{tr("only_the_text_below_goes_to")}</p>
               <textarea
                 className="review"
                 value={draft}
@@ -922,7 +919,7 @@ function ConsolePane({ i, notify, run, tab }: Props & { tab: string }) {
                   }
                 }}
               >
-                {sending ? "Đang tải…" : "Gửi nội dung này đến mclo.gs"}
+                {sending ? tr("loading") : tr("send_this_text_to_mclo_gs")}
               </button>
             </>
           )}
@@ -946,7 +943,7 @@ function ConsolePane({ i, notify, run, tab }: Props & { tab: string }) {
           ))}
         </div>
         <Icon
-          label="Thư mục log"
+          label={tr("log_folder")}
           onClick={() =>
             run(selected === "Lumen" ? "folder" : "logFolder", { dir: "logs" })
           }
@@ -955,24 +952,28 @@ function ConsolePane({ i, notify, run, tab }: Props & { tab: string }) {
         </Icon>
       </div>
       <div className="line logtools">
-        <Switch label="Theo dõi" on={live} onChange={() => follow(!live)} />
-        <Switch label="Ngắt dòng" on={wrap} onChange={() => toggle(!wrap)} />
+        <Switch label={tr("follow")} on={live} onChange={() => follow(!live)} />
+        <Switch
+          label={tr("wrap_lines")}
+          on={wrap}
+          onChange={() => toggle(!wrap)}
+        />
         <div className="flex-1" />
         <Icon
-          label="Sao chép phần đang xem"
+          label={tr("copy_visible_text")}
           onClick={async () => {
             try {
               await navigator.clipboard.writeText(lines.join("\n"));
-              notify("Đã sao chép");
+              notify(tr("copied"));
             } catch {
-              notify("Không truy cập được clipboard");
+              notify(tr("clipboard_unavailable"));
             }
           }}
         >
           <Copy />
         </Icon>
         <Icon
-          label="Xem trước khi chia sẻ"
+          label={tr("preview_before_sharing")}
           onClick={() => {
             setLink("");
             review(
@@ -986,13 +987,13 @@ function ConsolePane({ i, notify, run, tab }: Props & { tab: string }) {
           <ExternalLink />
         </Icon>
         <Icon
-          label="Làm trống màn hình"
+          label={tr("clear_screen")}
           onClick={() => clear(start ? "" : text)}
         >
           {start ? <History /> : <Trash2 />}
         </Icon>
         <Icon
-          label="Xuống cuối"
+          label={tr("scroll_to_bottom")}
           onClick={() => {
             if (pre.current) pre.current.scrollTop = pre.current.scrollHeight;
           }}
@@ -1008,8 +1009,8 @@ function ConsolePane({ i, notify, run, tab }: Props & { tab: string }) {
         {error ||
           (!lines.length
             ? selected
-              ? "Chưa có dòng phù hợp."
-              : "Chưa có tệp log."
+              ? tr("no_matching_lines")
+              : tr("no_log_files")
             : lines.map((l, k) => (
                 <span
                   key={k}
@@ -1029,17 +1030,19 @@ function ConsolePane({ i, notify, run, tab }: Props & { tab: string }) {
         <label className="search flex-1">
           <Search />
           <input
-            aria-label="Lọc nhật ký"
-            placeholder="Tìm trong nhật ký"
+            aria-label={tr("filter_logs")}
+            placeholder={tr("search_logs")}
             type="search"
             value={q}
             onChange={(e) => search(e.target.value)}
           />
         </label>
         <button onClick={() => level(filter === "all" ? "issues" : "all")}>
-          {filter === "all" ? "Chỉ lỗi và cảnh báo" : "Tất cả"}
+          {filter === "all" ? tr("errors_and_warnings_only") : tr("all")}
         </button>
-        <small>{lines.length} dòng cuối</small>
+        <small>
+          {lines.length} {tr("latest_lines")}
+        </small>
       </div>
     </div>
   );
@@ -1082,7 +1085,7 @@ export function Manager(p: Props & { tab: string }) {
       if (typeof value === "string") {
         reset(value);
         if (localStorage[draft] === value) localStorage.removeItem(draft);
-        notify("Đã lưu ghi chú");
+        notify(tr("notes_saved"));
       } else {
         show(value);
         rename("");
@@ -1097,7 +1100,7 @@ export function Manager(p: Props & { tab: string }) {
     return (
       <div className="notebook">
         <textarea
-          aria-label="Ghi chú"
+          aria-label={tr("notes")}
           disabled={!ready}
           maxLength={15000}
           value={notes}
@@ -1105,19 +1108,19 @@ export function Manager(p: Props & { tab: string }) {
             change(e.target.value);
             localStorage[draft] = e.target.value;
           }}
-          placeholder="Ghi lại cấu hình, tọa độ hoặc các thay đổi cho instance này…"
+          placeholder={tr("record_settings_coordinates_or_changes_for")}
         />
         <div className="line">
           <small>
-            {notes === base ? "Đã lưu" : "Bản nháp trên máy"} · {notes.length}{" "}
-            ký tự
+            {notes === base ? tr("saved") : tr("local_draft")} · {notes.length}{" "}
+            {tr("characters")}
           </small>
           <button
             disabled={!ready || base === notes}
             className="primary"
             onClick={() => store("notes", notes)}
           >
-            Lưu ghi chú
+            {tr("save_notes")}
           </button>
         </div>
       </div>
@@ -1137,20 +1140,20 @@ export function Manager(p: Props & { tab: string }) {
           }}
         >
           <input
-            aria-label="Tên máy chủ"
-            placeholder="Tên máy chủ"
+            aria-label={tr("server_name")}
+            placeholder={tr("server_name")}
             value={name}
             onChange={(e) => rename(e.target.value)}
           />
           <input
             className="flex-1"
-            placeholder="Địa chỉ hoặc host:port"
-            aria-label="Địa chỉ máy chủ"
+            placeholder={tr("address_or_host_port")}
+            aria-label={tr("server_address")}
             value={ip}
             onChange={(e) => address(e.target.value)}
           />
           <button className="primary" disabled={!ready || !ip.trim()}>
-            Lưu
+            {tr("save")}
           </button>
         </form>
         {[[saved, "Lumen"], [recent, "Minecraft · servers.dat"] as const].map(
@@ -1159,7 +1162,7 @@ export function Manager(p: Props & { tab: string }) {
             return (
               <div key={String(key)}>
                 <h3>{String(key)}</h3>
-                {!list.length && <p>Chưa có máy chủ.</p>}
+                {!list.length && <p>{tr("no_servers_yet")}</p>}
                 {list.map((v, k) => (
                   <div className="line panel" key={k}>
                     <Server />
@@ -1169,7 +1172,7 @@ export function Manager(p: Props & { tab: string }) {
                     </span>
                     {!index && (
                       <Icon
-                        label="Xóa khỏi Lumen"
+                        label={tr("remove_from_lumen")}
                         onClick={() =>
                           store(
                             "servers",
@@ -1188,7 +1191,7 @@ export function Manager(p: Props & { tab: string }) {
                       }
                       onClick={() => play(i.id, { server: v.ip })}
                     >
-                      Kết nối
+                      {tr("connect")}
                     </button>
                   </div>
                 ))}
@@ -1201,7 +1204,7 @@ export function Manager(p: Props & { tab: string }) {
   return (
     <div className="manager-content scroll">
       {versionMode === "change" && (
-        <Modal title="Chọn phiên bản" close={() => versionDialog("")}>
+        <Modal title={tr("select_version")} close={() => versionDialog("")}>
           <Create
             editing
             run={async (_, args) => {
@@ -1219,8 +1222,8 @@ export function Manager(p: Props & { tab: string }) {
         <Modal
           title={
             versionMode === "restore"
-              ? "Khôi phục phiên bản trước?"
-              : "Đổi phiên bản cho " + i.name + "?"
+              ? tr("restore_previous_version")
+              : tr("change_version_for") + i.name + "?"
           }
           close={() => versionDialog("")}
         >
@@ -1230,11 +1233,7 @@ export function Manager(p: Props & { tab: string }) {
               {String(request?.build)}
             </strong>
           )}
-          <p>
-            Lumen sao lưu cấu hình phiên bản hiện tại trước khi đổi. Mod và
-            world giữ nguyên. Sao lưu world trước khi đổi bản game, đặc biệt khi
-            hạ phiên bản.
-          </p>
+          <p>{tr("lumen_backs_up_version_settings_first")}</p>
           <button
             className="primary"
             disabled={busy}
@@ -1249,7 +1248,7 @@ export function Manager(p: Props & { tab: string }) {
                 versionDialog("");
             }}
           >
-            Xác nhận
+            {tr("confirm")}
           </button>
         </Modal>
       )}
@@ -1258,36 +1257,40 @@ export function Manager(p: Props & { tab: string }) {
           {i.name} · {i.loader}
         </h3>
         <button onClick={() => run("check")} disabled={busy}>
-          Kiểm tra thư viện
+          {tr("check_library")}
         </button>
       </div>
       <div className="line">
         <button onClick={() => versionDialog("change")}>
           <Component />
-          Đổi phiên bản / loader
+          {tr("change_version_loader")}
         </button>
         <button onClick={() => versionDialog("restore")}>
           <History />
-          Khôi phục phiên bản
+          {tr("restore_version")}
         </button>
       </div>
       {info?.components?.map((c, k) => (
         <div className="line panel" key={k}>
           <Component />
           <span className="flex-1">{c.id}</span>
-          <code>{c.version || "Tự động"}</code>
+          <code>{c.version || tr("automatic")}</code>
         </div>
       ))}
       <div className="panel">
         <h3>Java · {i.ram} MiB</h3>
         <code>
           {i.autoJava
-            ? "Tự chọn Java theo phiên bản Minecraft"
-            : i.java || "Chưa thiết lập"}
+            ? tr("choose_java_by_minecraft_version")
+            : i.java || tr("not_configured")}
         </code>
         <div className="line">
-          <button onClick={() => go("Cài đặt")}>Đổi Java và RAM</button>
-          <button onClick={() => p.make("custom")}>Tạo bản khác</button>
+          <button onClick={() => go("settings")}>
+            {tr("change_java_and_ram")}
+          </button>
+          <button onClick={() => p.make("custom")}>
+            {tr("create_another")}
+          </button>
         </div>
       </div>
     </div>

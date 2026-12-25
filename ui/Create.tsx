@@ -1,3 +1,4 @@
+import { tr } from "./i18n";
 import { useState, useEffect } from "react";
 import { Check, ChevronRight, ChevronLeft, Search } from "lucide-react";
 import {
@@ -9,11 +10,11 @@ import {
 } from "./catalog";
 import { type Screen } from "./api";
 const groups = {
-  release: "Release",
-  snapshot: "Snapshot",
-  experiment: "Thử nghiệm",
-  old_beta: "Beta",
-  old_alpha: "Alpha",
+  release: tr("release"),
+  snapshot: tr("snapshot"),
+  experiment: tr("experimental"),
+  old_beta: tr("beta"),
+  old_alpha: tr("alpha"),
 };
 const loaders = [
   "Vanilla",
@@ -67,9 +68,9 @@ export function Create({
       );
       say(
         !v.items.length
-          ? "Không có bản tương thích với Minecraft " + version
+          ? tr("no_compatible_build_for_minecraft") + version
           : v.offline
-            ? "Danh sách đã lưu"
+            ? tr("saved_list")
             : "",
       );
       load(false);
@@ -82,7 +83,7 @@ export function Create({
       })
       .catch((e) => {
         if (live) {
-          say(previous ? "Đang dùng dữ liệu đã lưu" : String(e));
+          say(previous ? tr("using_cached_data") : String(e));
           load(false);
         }
       });
@@ -101,7 +102,7 @@ export function Create({
       <div className="steps">
         <strong aria-current={!step}>1 · Minecraft</strong>
         <ChevronRight />
-        <strong aria-current={step}>2 · Loader và tên</strong>
+        <strong aria-current={step}>{tr("2_loader_and_name")}</strong>
       </div>
       {!step ? (
         <>
@@ -126,8 +127,8 @@ export function Create({
               <Search />
               <input
                 autoFocus
-                aria-label="Tìm phiên bản"
-                placeholder="Tìm phiên bản, ví dụ 1.21"
+                aria-label={tr("find_version")}
+                placeholder={tr("search_versions_e_g_1_21")}
                 value={filter}
                 onChange={(e) => search(e.target.value)}
               />
@@ -135,7 +136,7 @@ export function Create({
           </div>
           <div className="choices versions" key={group + filter}>
             {loading ? (
-              <p>Đang tải danh sách…</p>
+              <p>{tr("loading_list")}</p>
             ) : visible.length ? (
               visible.map((v) => (
                 <button
@@ -147,28 +148,30 @@ export function Create({
                   <small className="date">
                     {data?.dates?.[v]?.split("-").reverse().join("/")}
                   </small>
-                  {v === data?.groups[group][0] && <small>Mới nhất</small>}
+                  {v === data?.groups[group][0] && (
+                    <small>{tr("latest")}</small>
+                  )}
                   {chosen === v && <Check />}
                 </button>
               ))
             ) : (
               <p>
                 {data
-                  ? "Không có phiên bản phù hợp."
-                  : "Chưa có danh sách. Lumen sẽ tự thử lại khi có mạng."}
+                  ? tr("no_matching_versions")
+                  : tr("list_unavailable_lumen_will_retry_when")}
               </p>
             )}
           </div>
           <small>
             {data?.offline
-              ? "Đang dùng dữ liệu đã lưu"
-              : visible.length + " phiên bản"}{" "}
+              ? tr("using_cached_data")
+              : visible.length + tr("versions")}{" "}
             ·{" "}
             {legacy
-              ? "Bản applet cũ cần mở bằng Prism."
+              ? tr("open_older_applets_in_prism")
               : editing
-                ? "Chọn bản game cho instance hiện tại."
-                : "Tạo riêng, giữ nguyên instance cũ."}
+                ? tr("select_a_version_for_this_instance")
+                : tr("create_separately_and_keep_the_original")}
           </small>
           <button
             className="primary"
@@ -180,7 +183,7 @@ export function Create({
               next(true);
             }}
           >
-            Tiếp tục · {chosen}
+            {tr("continue")} {chosen}
             <ChevronRight />
           </button>
         </>
@@ -219,7 +222,8 @@ export function Create({
           {loader !== "Vanilla" && (
             <>
               <small>
-                {loader} Loader · {loading ? "Đang tải…" : build} {message}
+                {loader} {tr("loader")} {loading ? tr("loading") : build}{" "}
+                {message}
               </small>
               {!!items.length && (
                 <div className="choices loaders" key={loader}>
@@ -231,7 +235,7 @@ export function Create({
                     >
                       {v.version}
                       {v.recommended ? (
-                        <small>Đề xuất</small>
+                        <small>{tr("recommended")}</small>
                       ) : v.kind && v.kind !== "release" ? (
                         <small>{v.kind}</small>
                       ) : null}
@@ -244,7 +248,7 @@ export function Create({
           )}
           {!editing && (
             <label>
-              Tên instance
+              {tr("instance_name")}
               <input
                 placeholder={title}
                 value={name}
@@ -254,8 +258,8 @@ export function Create({
           )}
           <p>
             {legacy
-              ? "Tạo instance dùng chung. Với LiteLoader hoặc applet cũ, mở bằng Prism."
-              : "Chọn đúng Java cho bản game trong Cài đặt."}
+              ? tr("create_a_shared_instance_open_liteloader")
+              : tr("choose_the_correct_java_version_in")}
           </p>
           <button
             className="primary"
@@ -271,7 +275,7 @@ export function Create({
                 close();
             }}
           >
-            {editing ? "Xem thay đổi" : "Tạo instance"}
+            {editing ? tr("review_changes") : tr("create_instance")}
           </button>
         </>
       )}

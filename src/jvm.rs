@@ -17,22 +17,17 @@ fn flags(major: u64, p: &Value) -> R<Vec<String>> {
         "ZGC" if major >= 17 => args.push("-XX:+UseZGC".into()),
         "auto" | "" => (),
         _ => {
-            return Err(
-                "GC không tương thích. Chọn Tự động hoặc dùng Java phù hợp (ZGC từ Java 17)."
-                    .into(),
-            );
+            return Err(crate::i18n::text("incompatible_gc_select_automatic_or_use").into());
         }
     }
     if p["compact"] == true {
         if major < 25 {
-            return Err(
-                "Header gọn cần Java 25 trở lên. Hãy tắt trong Cài đặt cho bản game cũ.".into(),
-            );
+            return Err(crate::i18n::text("compact_headers_require_java_25_disable").into());
         }
         args.push("-XX:+UseCompactObjectHeaders".into());
     }
     if p["gcLog"] == true && major < 9 {
-        return Err("Nhật ký GC cần Java 9 trở lên. Hãy tắt ghi GC cho bản game này.".into());
+        return Err(crate::i18n::text("gc_logs_require_java_9_disable").into());
     }
     Ok(args)
 }
@@ -53,7 +48,7 @@ fn probe(java: &Path, ram: u64, args: &[String], compact: bool) -> R<String> {
             "java.exe" | "javaw.exe"
         )
     {
-        return Err("Đường dẫn Java không hợp lệ".into());
+        return Err(crate::i18n::text("invalid_java_path").into());
     }
     let console = java.with_file_name("java.exe");
     let exe = if console.is_file() { &console } else { java };
@@ -66,7 +61,7 @@ fn probe(java: &Path, ram: u64, args: &[String], compact: bool) -> R<String> {
         .output()
         .map_err(err)?;
     if !out.status.success() {
-        return Err("JVM từ chối cấu hình. Kiểm tra RAM, GC và tuỳ chọn header gọn.".into());
+        return Err(crate::i18n::text("jvm_rejected_settings_check_ram_gc").into());
     }
     let output = String::from_utf8_lossy(&out.stdout);
     let on = |key: &str| {
@@ -76,7 +71,7 @@ fn probe(java: &Path, ram: u64, args: &[String], compact: bool) -> R<String> {
         })
     };
     if compact && !on("UseCompactObjectHeaders") {
-        return Err("JVM chưa bật được header gọn.".into());
+        return Err(crate::i18n::text("jvm_could_not_enable_compact_headers").into());
     }
     let gc = if on("UseZGC") {
         "ZGC"
@@ -87,14 +82,17 @@ fn probe(java: &Path, ram: u64, args: &[String], compact: bool) -> R<String> {
     } else {
         "JVM"
     };
-    Ok(format!(
-        "{gc} · {} MiB · header gọn {}",
-        ram,
-        if on("UseCompactObjectHeaders") {
-            "bật"
-        } else {
-            "tắt"
-        }
+    Ok(crate::i18n::render(
+        "gc_mib_compact_headers",
+        &[
+            &(gc),
+            &(ram),
+            &(if on("UseCompactObjectHeaders") {
+                crate::i18n::text("on")
+            } else {
+                crate::i18n::text("off")
+            }),
+        ],
     ))
 }
 
@@ -127,7 +125,6 @@ fn fingerprint(i: &Instance) -> String {
     format!("{hash:x}", hash = hash.finalize())
 }
 fn budget(max: u64, total: u64, free: u64, vanilla: bool, rows: &[&Value]) -> u64 {
-    // Reserve native allocations, the OS and other applications. Xmx is a ceiling.
     let cap = max
         .min(total / 2)
         .min(free.saturating_sub(2048))
@@ -188,15 +185,14 @@ fn plan(i: &Instance, java: &Path, major: u64, max: u64, mut p: Value) -> R<(u64
         return Ok((max, p, String::new()));
     }
     if major < 9 {
-        return Err("Tự tối ưu cần Java 9 trở lên. Tắt chế độ này để dùng Java cũ.".into());
+        return Err(crate::i18n::text("adaptive_tuning_requires_java_9_disable").into());
     }
     let mut mem = MemoryStatus {
         length: std::mem::size_of::<MemoryStatus>() as u32,
         ..Default::default()
     };
-    // SAFETY: repr(C) matches MEMORYSTATUSEX, with dwLength set above.
     if unsafe { GlobalMemoryStatusEx(&mut mem) } == 0 {
-        return Err("Không đọc được RAM máy.".into());
+        return Err(crate::i18n::text("cannot_read_system_memory").into());
     }
     let cpu = std::thread::available_parallelism().map_or(1, usize::from);
     let key = fingerprint(i);
@@ -229,9 +225,9 @@ fn plan(i: &Instance, java: &Path, major: u64, max: u64, mut p: Value) -> R<(u64
     Ok((
         ram,
         p,
-        format!(
-            " · {free} MiB trống · {cpu} luồng · {} phiên đủ dữ liệu",
-            rows.len()
+        crate::i18n::render(
+            "free_mib_available_cpu_threads_valid",
+            &[&(free), &(cpu), &(rows.len())],
         ),
     ))
 }

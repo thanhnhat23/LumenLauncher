@@ -21,7 +21,7 @@ pub fn running(stop: Option<&str>) -> R<Value> {
                 c.kill().map_err(err)?;
                 let _ = c.wait();
                 *lock = None;
-                return Ok(json!("Đã dừng Minecraft"));
+                return Ok(json!(crate::i18n::text("minecraft_stopped")));
             }
             return Ok(json!(id));
         }
@@ -49,7 +49,7 @@ pub fn save(i: &Instance, key: &str, value: &Value) -> R<Value> {
             let path = crate::engine::settings(i);
             let mut cfg = crate::engine::prefs(i);
             if !cfg.is_object() {
-                return Err("Cấu hình không hợp lệ".into());
+                return Err(crate::i18n::text("invalid_configuration").into());
             }
             if value == "" {
                 cfg.as_object_mut().unwrap().remove("name");
@@ -75,7 +75,7 @@ pub fn save(i: &Instance, key: &str, value: &Value) -> R<Value> {
                             })
                     })
             }) => {}
-        _ => return Err("Dữ liệu không hợp lệ hoặc vượt giới hạn.".into()),
+        _ => return Err(crate::i18n::text("invalid_data_or_limit_exceeded").into()),
     }
     let path = database(i);
     let mut doc = load(i);
@@ -101,10 +101,11 @@ pub fn servers(i: &Instance) -> R<Value> {
         return Ok(json!([]));
     }
     if path.metadata().map_err(err)?.len() > 16777216 {
-        return Err("servers.dat quá lớn".into());
+        return Err(crate::i18n::text("servers_dat_too_large").into());
     }
     let data = fs::read(path).map_err(err)?;
-    let v: Servers = fastnbt::from_bytes(&data).map_err(|_| "Không đọc được servers.dat")?;
+    let v: Servers =
+        fastnbt::from_bytes(&data).map_err(|_| crate::i18n::text("cannot_read_servers_dat"))?;
     Ok(json!(v.servers))
 }
 fn modified(p: &Path) -> u64 {
@@ -158,9 +159,11 @@ pub fn tail(i: &Instance, key: &str) -> R<Value> {
     let p = if key == "Lumen" {
         home().join("logs").join(format!("{}.log", i.id))
     } else {
-        let (dir, f) = key.split_once('/').ok_or("Log không hợp lệ")?;
+        let (dir, f) = key
+            .split_once('/')
+            .ok_or(crate::i18n::text("invalid_log"))?;
         if !matches!(dir, "logs" | "crash-reports") || !valid_log(f) {
-            return Err("Không hỗ trợ log này".into());
+            return Err(crate::i18n::text("unsupported_log").into());
         }
         child(&i.game.join(dir), f)?
     };
@@ -210,7 +213,7 @@ pub fn shortcut(i: &Instance) -> R<Value> {
         return Ok(Value::Null);
     };
     if path.exists() || path.extension().and_then(|s| s.to_str()) != Some("lnk") {
-        return Err("Chọn tên .lnk mới để tránh ghi đè.".into());
+        return Err(crate::i18n::text("choose_a_new_lnk_name_to").into());
     }
     let script = r#"$ErrorActionPreference='Stop'; $w=New-Object -ComObject WScript.Shell; $l=$w.CreateShortcut($env:LUMEN_SHORTCUT); $l.TargetPath=$env:LUMEN_EXECUTABLE; $l.WorkingDirectory=Split-Path $env:LUMEN_EXECUTABLE; $l.Arguments='--play "'+$env:LUMEN_ID+'"'; $l.Save()"#;
     let ok = Command::new("C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe")
@@ -222,9 +225,11 @@ pub fn shortcut(i: &Instance) -> R<Value> {
         .status()
         .map_err(err)?;
     if !ok.success() || !path.exists() {
-        return Err("Không tạo được lối tắt.".into());
+        return Err(crate::i18n::text("cannot_create_shortcut").into());
     }
-    Ok(json!("Đã tạo lối tắt cho hồ sơ offline mặc định."))
+    Ok(json!(crate::i18n::text(
+        "shortcut_created_for_the_default_offline"
+    )))
 }
 #[test]
 fn workspace_reads() {
@@ -253,17 +258,17 @@ fn workspace_reads() {
 }
 pub fn share(body: &str) -> R<Value> {
     if body.trim().is_empty() || body.len() > 524288 {
-        return Err("Chọn tối đa 512 KiB nhật ký".into());
+        return Err(crate::i18n::text("select_up_to_512_kib_of").into());
     }
     let response = crate::content::agent()
         .post("https://api.mclo.gs/1/log")
         .send_json(json!({"content":body,"source":"Lumen Launcher"}))
-        .map_err(|_| "Không gửi được nhật ký.")?;
+        .map_err(|_| crate::i18n::text("cannot_send_log"))?;
     let reply: Value = response.into_json().map_err(err)?;
     let id = reply["id"]
         .as_str()
         .filter(|id| !id.is_empty() && id.chars().all(|c| c.is_ascii_alphanumeric()))
-        .ok_or("Phản hồi mclo.gs không hợp lệ")?;
+        .ok_or(crate::i18n::text("invalid_mclo_gs_response"))?;
     Ok(json!(format!("https://mclo.gs/{id}")))
 }
 pub fn replace_version(
@@ -274,16 +279,20 @@ pub fn replace_version(
     restore: bool,
 ) -> R<Value> {
     idle()?;
-    let root = i.game.parent().ok_or("Không có thư mục instance")?;
+    let root = i
+        .game
+        .parent()
+        .ok_or(crate::i18n::text("instance_directory_missing"))?;
     let pack = root.join("mmc-pack.json");
     let backup = root.join("lumen-pack.previous.json");
     let original = fs::read(&pack).map_err(err)?;
     let mut doc: Value = serde_json::from_slice(&original).map_err(err)?;
     let new = if restore {
-        let saved = fs::read(&backup).map_err(|_| "Chưa có phiên bản dự phòng")?;
+        let saved =
+            fs::read(&backup).map_err(|_| crate::i18n::text("no_previous_version_backup"))?;
         let value: Value = serde_json::from_slice(&saved).map_err(err)?;
         if !value["components"].is_array() {
-            return Err("Bản sao không hợp lệ".into());
+            return Err(crate::i18n::text("invalid_copy").into());
         }
         saved
     } else {
@@ -294,11 +303,11 @@ pub fn replace_version(
                     .is_some_and(|list| list.iter().any(|v| v == mc))
             })
         }) {
-            return Err("Phiên bản Minecraft không hợp lệ".into());
+            return Err(crate::i18n::text("invalid_minecraft_version").into());
         }
         if doc["components"]
             .as_array()
-            .ok_or("Không đọc được thành phần")?
+            .ok_or(crate::i18n::text("cannot_read_components"))?
             .iter()
             .any(|c| {
                 let id = c["uid"].as_str().unwrap_or("");
@@ -308,7 +317,7 @@ pub fn replace_version(
                 ) && !crate::catalog::LOADERS.iter().any(|x| x.1 == id)
             })
         {
-            return Err("Instance có thành phần tùy chỉnh. Hãy tạo instance mới.".into());
+            return Err(crate::i18n::text("custom_components_detected_create_a_new").into());
         }
         doc["components"] = json!(crate::catalog::parts(mc, loader, build)?);
         serde_json::to_vec_pretty(&doc).map_err(err)?
@@ -318,7 +327,7 @@ pub fn replace_version(
     fs::rename(&stage, &backup).map_err(err)?;
     fs::write(&stage, new).map_err(err)?;
     fs::rename(stage, pack).map_err(err)?;
-    Ok(json!(
-        "Đã đổi phiên bản. Kiểm tra Java và mod trước khi chơi."
-    ))
+    Ok(json!(crate::i18n::text(
+        "version_changed_check_java_and_mods"
+    )))
 }

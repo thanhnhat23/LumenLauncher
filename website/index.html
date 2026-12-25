@@ -1,55 +1,53 @@
 <!doctype html>
-<html lang="vi"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Lumen Launcher · Tải cho Windows</title>
-<meta name="description" content="Launcher Minecraft Java Edition độc lập bằng tiếng Việt trên Windows với ba kho modpack và công cụ kiểm tra JVM. Miễn phí, không quảng cáo.">
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lumen Launcher · Download for Windows</title>
+<meta name="description" content="Independent Minecraft Java launcher for Windows with three modpack catalogs and JVM checks. Free and ad-free.">
 <meta name="theme-color" content="#0b191f"><meta name="site-kind" content="software">
-<link rel="icon" href="lumen.svg"><link rel="stylesheet" href="style.css"><script src="main.js" defer></script></head>
+<link rel="icon" href="lumen.svg"><link rel="stylesheet" href="style.css"><script src="i18n.js" defer></script><script src="main.js" defer></script></head>
 <body>
 <main>
 <section class="hero"><canvas aria-hidden="true"></canvas>
 <nav class="wrap"><a class="brand" href="./"><img src="lumen.svg" width="42" height="42" alt="">Lumen</a>
-<a href="#kham-pha">Khám phá</a><a href="#so-sanh">So sánh</a><a href="#cai-dat">Cài đặt</a><a href="https://github.com/thanhnhat23/LumenLauncher">GitHub ↗</a></nav>
+<a href="#kham-pha">Discover</a><a href="#so-sanh">Compare</a><a href="#cai-dat">Install</a><a href="https://github.com/thanhnhat23/LumenLauncher">GitHub ↗</a><select id="language" aria-label="Language"><option lang="en" value="en">English</option><option lang="ja" value="ja">日本語</option><option lang="ko" value="ko">한국어</option><option lang="vi" value="vi">Tiếng Việt</option></select></nav>
 <div class="wrap intro" data-enter>
 <div class="drop"><div class="eyebrow"><i></i> MINECRAFT JAVA EDITION</div>
 <h1>Lumen<br>Launcher<span>.</span></h1>
-<p>Launcher độc lập cho Minecraft Java trên Windows. Cài modpack, chọn Java và so sánh thời gian dừng GC ngay trong giao diện tiếng Việt.</p>
-<a class="download" href="https://github.com/thanhnhat23/LumenLauncher/releases/download/v0.8.1/Lumen-0.8.1-Windows-x64.zip"><svg width="21" height="21" viewBox="0 0 22 22" fill="currentColor" aria-hidden="true"><path d="M1 3l9-1v8H1zm10.5-1.2L21 .5V10h-9.5zM1 11.5h9V20l-9-1zm10.5 0H21v10l-9.5-1.3z"/></svg>Tải cho Windows x64<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M10 1v12m-5-5 5 5 5-5M3 14v4h14v-4"/></svg></a>
-<div class="meta">v0.8.1 · ZIP · 7,9 MiB <a href="SHA256.txt">SHA-256</a></div>
+<p>An independent Minecraft Java launcher for Windows. Install modpacks, select Java and compare GC pauses in one place.</p>
+<a class="download" href="https://github.com/thanhnhat23/LumenLauncher/releases/download/v0.8.1/Lumen-0.8.1-Windows-x64.zip"><svg width="21" height="21" viewBox="0 0 22 22" fill="currentColor" aria-hidden="true"><path d="M1 3l9-1v8H1zm10.5-1.2L21 .5V10h-9.5zM1 11.5h9V20l-9-1zm10.5 0H21v10l-9.5-1.3z"/></svg>Download for Windows x64<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M10 1v12m-5-5 5 5 5-5M3 14v4h14v-4"/></svg></a>
+<div class="meta">v0.8.1 · ZIP · 7.9 MiB <a href="SHA256.txt">SHA-256</a></div>
 </div>
-<div class="product"><img src="qa-start.png" width="940" height="640" alt="Trang Chơi của Lumen với nút Chơi ngay, danh sách mod và thế giới gần đây"></div>
-</div><a class="explore wrap" href="#kham-pha">↓ &nbsp; Xem bên trong Lumen</a></section>
-<section id="kham-pha" class="wrap features"><div><div class="eyebrow">THƯ VIỆN GAME</div><h2>Mỗi thế giới,<br>một cấu hình.</h2>
+<div class="product"><img src="launcher-start.png" width="940" height="640" alt="Lumen Play screen with Play now, mods and recent worlds"></div>
+</div><a class="explore wrap" href="#kham-pha">↓ Explore Lumen</a></section>
+<section id="kham-pha" class="wrap features"><div><div class="eyebrow">GAME LIBRARY</div><h2>Each world,<br>its own setup.</h2>
 <div class="switcher">
-<button aria-pressed="true" data-img="qa-wizard.png"><strong>Chọn phiên bản và loader</strong><span>Tạo instance riêng cho Vanilla, Fabric, Forge, NeoForge hoặc Quilt. Lumen tự tìm Java phù hợp khi bạn để trống đường dẫn.</span></button>
-<button aria-pressed="false" data-img="qa-start.png"><strong>Cài modpack ngay trong Lumen</strong><span>Tìm gói từ ATLauncher, FTB hoặc Technic. Xem phiên bản và dung lượng trước khi tải. Khả năng cài phụ thuộc từng gói.</span></button>
-<button aria-pressed="false" data-img="qa-log.png"><strong>Theo dõi nhật ký khi chơi</strong><span>Lọc cảnh báo và lỗi, tìm từng dòng trong log. Bạn cũng có thể để launcher tự đóng khi game khởi động.</span></button>
+<button aria-pressed="true" data-img="launcher-wizard.png"><strong>Choose a version and loader</strong><span>Create separate Vanilla, Fabric, Forge, NeoForge or Quilt instances. Leave the Java path empty for automatic selection.</span></button>
+<button aria-pressed="false" data-img="launcher-start.png"><strong>Install modpacks in Lumen</strong><span>Browse ATLauncher, FTB and Technic. Review version and size before downloading. Availability varies by pack.</span></button>
+<button aria-pressed="false" data-img="launcher-log.png"><strong>Follow logs while playing</strong><span>Filter warnings and errors, search logs or close the launcher automatically when the game starts.</span></button>
 </div></div>
-<img id="view" src="qa-wizard.png" width="940" height="640" loading="lazy" alt="Chọn phiên bản và loader"></section>
+<img id="view" src="launcher-wizard.png" width="940" height="640" loading="lazy" alt="Choose a version and loader"></section>
 <section class="wrap compare" id="so-sanh">
 <div class="eyebrow">LUMEN 0.8.1</div>
-<h2>Chọn công cụ theo cách bạn chơi.</h2>
-<div class="numbers"><div><strong>3</strong>kho cài modpack trực tiếp<small>ATLauncher, FTB và Technic</small></div><div><strong>5</strong>cấu hình đã kiểm tra thư viện<small>Vanilla, Fabric, Quilt, Forge và NeoForge trên 26.2</small></div><div><strong>2</strong>phiên GC đặt cạnh nhau<small>Thời gian dừng, mức tối đa và P95 từ 20 mẫu</small></div></div>
+<h2>Choose tools for your play style.</h2>
+<div class="numbers"><div><strong>3</strong>direct modpack sources<small>ATLauncher, FTB and Technic</small></div><div><strong>5</strong>configurations checked for libraries<small>Vanilla, Fabric, Quilt, Forge and NeoForge on 26.2</small></div><div><strong>2</strong>GC sessions side by side<small>Pause times, maximum and P95 from 20 samples</small></div></div>
 <div class="compare-table">
-<div><b>Tác vụ</b><b>Trong Lumen</b><b>Cách các ứng dụng khác xử lý</b></div>
-<div><strong>Chọn Java</strong><p>Thử JVM với giới hạn RAM, GC và tùy chọn header gọn trước khi mở game.</p><p><a href="https://prismlauncher.org/wiki/help-pages/java-settings/">Prism Launcher ↗</a> cũng hỗ trợ thử Java và tham số JVM trước khi chơi.</p></div>
-<div><strong>Thử bản game mới</strong><p>Tạo từ mẫu có sẵn, giữ mod và cấu hình, bỏ qua thế giới và ảnh chụp.</p><p><a href="https://support.modrinth.com/en/articles/8797660-running-two-instances-of-the-same-profile">Modrinth App ↗</a> cho phép nhân bản một instance để chạy riêng.</p></div>
-<div><strong>Điều chỉnh đồ họa</strong><p>Chọn tầm nhìn 12 hoặc 8 chunk, mô phỏng 8 hoặc 5 chunk. Có thể hoàn tác. Tầm nhìn thấp làm giảm chi tiết ở xa.</p><p><a href="https://www.badlion.net/minecraft-blog/improve-your-minecraft-fps">Badlion Client ↗</a> hướng dẫn chỉnh đồ họa và dùng tính năng trong game. Lumen chỉnh cấu hình trước khi khởi chạy.</p></div>
+<div><b>Task</b><b>Trong Lumen</b><b>How other apps handle it</b></div>
+<div><strong>Select Java</strong><p>Test the JVM with your RAM cap, GC and compact headers before launching.</p><p><a href="https://prismlauncher.org/wiki/help-pages/java-settings/">Prism Launcher ↗</a> also lets you test Java and JVM arguments before playing.</p></div>
+<div><strong>Try a new game version</strong><p>Start from a template with mods and settings, leaving out worlds and screenshots.</p><p><a href="https://support.modrinth.com/en/articles/8797660-running-two-instances-of-the-same-profile">Modrinth App ↗</a> lets you duplicate an instance to run separately.</p></div>
+<div><strong>Adjust graphics</strong><p>Set view distance to 12 or 8 chunks and simulation to 8 or 5. Undo anytime. Shorter views reduce distant detail.</p><p><a href="https://www.badlion.net/minecraft-blog/improve-your-minecraft-fps">Badlion Client ↗</a> explains graphics and in-game features. Lumen changes settings before launch.</p></div>
 </div>
-<p class="footnote">Kiểm thử cài đặt với All The Fabric 5, FTB StoneBlock 3 và Tekkit 2 đã tải và giải nén đủ tệp trong thư mục tạm. Chưa kiểm thử chơi cả ba gói. Nguồn tải và khả năng tương thích phụ thuộc phiên bản.</p>
+<p class="footnote">Installation tests downloaded and extracted All The Fabric 5, FTB StoneBlock 3 and Tekkit 2 to temporary folders. Gameplay was not tested. Availability depends on version.</p>
 </section>
 <section class="wrap experiment" id="bo-nho">
-<div><div class="eyebrow">THỬ NGHIỆM JAVA 25</div><h2>Khi nào header gọn giúp tiết kiệm bộ nhớ?</h2><p>Với một triệu đối tượng có hai trường số nguyên, kích thước đo được giảm 28,6%. Thêm trường thứ ba, phần căn chỉnh bộ nhớ khiến lợi ích này biến mất.</p><p>Đây là phép đo đối tượng Java riêng biệt. Chưa có số đo FPS hay mức giảm RAM của Minecraft.</p>
-<a class="release" href="https://github.com/thanhnhat23/LumenLauncher/blob/master/HeapLayout.java">Xem mã đo ↗</a></div>
-<div class="measurement"><div class="legend"><span>Tắt header gọn</span><span>Bật header gọn</span></div>
-<div class="barpair"><strong>Hai số nguyên</strong><div><div class="track"><i style="width:100%"></i></div><span aria-label="Tắt">28.000.016 B</span></div><div><div class="track"><i style="width:71.4285877550927%"></i></div><span aria-label="Bật">20.000.016 B</span></div></div><div class="barpair"><strong>Ba số nguyên</strong><div><div class="track"><i style="width:100%"></i></div><span aria-label="Tắt">28.000.016 B</span></div><div><div class="track"><i style="width:100%"></i></div><span aria-label="Bật">28.000.016 B</span></div></div><div class="barpair"><strong>Hai mảng số nguyên</strong><div><div class="track"><i style="width:28.571612244793002%"></i></div><span aria-label="Tắt">8.000.056 B</span></div><div><div class="track"><i style="width:28.571583673380758%"></i></div><span aria-label="Bật">8.000.048 B</span></div></div>
-<small>Microsoft OpenJDK 25.0.5.1 · Windows x64 · G1 · heap 256 MiB. Ba lần chạy mỗi chế độ cho cùng kết quả. Tổng kích thước đối tượng và mảng do Instrumentation đo.</small></div>
+<div><div class="eyebrow">JAVA 25 EXPERIMENT</div><h2>When do compact headers save memory?</h2><p>A million objects with two integer fields used 28.6% less memory. With a third field, alignment erased the benefit.</p><p>This standalone Java test does not measure Minecraft FPS or RAM savings.</p>
+<a class="release" href="https://github.com/thanhnhat23/LumenLauncher/blob/master/HeapLayout.java">View benchmark code ↗</a></div>
+<div class="measurement"><div class="legend"><span>Compact headers off</span><span>Compact headers on</span></div>
+<div class="barpair"><strong>Two integers</strong><div><div class="track"><i style="width:100%"></i></div><span aria-label="Off">28,000,016 B</span></div><div><div class="track"><i style="width:71.4285877550927%"></i></div><span aria-label="On">20,000,016 B</span></div></div><div class="barpair"><strong>Three integers</strong><div><div class="track"><i style="width:100%"></i></div><span aria-label="Off">28,000,016 B</span></div><div><div class="track"><i style="width:100%"></i></div><span aria-label="On">28,000,016 B</span></div></div><div class="barpair"><strong>Two integer arrays</strong><div><div class="track"><i style="width:28.571612244793002%"></i></div><span aria-label="Off">8,000,056 B</span></div><div><div class="track"><i style="width:28.571583673380758%"></i></div><span aria-label="On">8,000,048 B</span></div></div>
+<small>Microsoft OpenJDK 25.0.5.1 · Windows x64 · G1 · 256 MiB heap. Three identical runs per mode. Instrumentation measured total object and array size.</small></div>
 </section>
-<section class="wrap setup" id="cai-dat"><div><div class="eyebrow">BẮT ĐẦU</div><h2>Cài đặt Lumen</h2><p>Dành cho Windows x64 có Microsoft Edge WebView2 Runtime. Gói tải không chứa Minecraft, tài khoản hay modpack.</p><a class="release" href="https://github.com/thanhnhat23/LumenLauncher/releases/tag/v0.8.1">Xem bản phát hành ↗</a></div>
-<ol><li><strong>Tải và giải nén ZIP</strong><p>Giải nén toàn bộ vào thư mục riêng. Giữ WebView2Loader.dll bên cạnh Lumen.exe. Bản thử nghiệm chưa ký số, bạn có thể đối chiếu SHA-256 trước khi mở.</p></li>
-<li><strong>Mở Lumen.exe</strong><p>Máy mới dùng thư viện riêng của Lumen. Nếu đã có thư viện tương thích, Lumen có thể dùng lại tại chỗ. Sao lưu thế giới trước khi đổi phiên bản.</p></li>
-<li><strong>Chọn tài khoản và chơi</strong><p>Chọn instance hoặc tạo bản mới. Microsoft cần client ID hợp lệ, CurseForge cần API key riêng. Một số gói yêu cầu tải thủ công.</p></li></ol>
+<section class="wrap setup" id="cai-dat"><div><div class="eyebrow">GET STARTED</div><h2>Install Lumen</h2><p>Requires Windows x64 with Microsoft Edge WebView2 Runtime. Minecraft, accounts and modpacks are excluded.</p><a class="release" href="https://github.com/thanhnhat23/LumenLauncher/releases/tag/v0.8.1">View release ↗</a></div>
+<ol><li><strong>Download and extract the ZIP</strong><p>Extract all files into a separate folder. Keep WebView2Loader.dll beside Lumen.exe. This preview is unsigned. Check SHA-256 before opening.</p></li>
+<li><strong>Open Lumen.exe</strong><p>Lumen creates a new library or reuses a compatible one in place. Back up worlds before changing versions.</p></li>
+<li><strong>Choose an account and play</strong><p>Select or create an instance. Microsoft needs a valid client ID and CurseForge needs its own API key. Some packs require manual downloads.</p></li></ol>
 </section>
 </main>
-<footer class="wrap"><a class="brand" href="#"><img src="lumen.svg" alt="" width="32" height="32">Lumen</a><p>Dự án phi lợi nhuận, độc lập với Mojang và Microsoft.<br>NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.</p><a href="https://github.com/thanhnhat23/LumenLauncher/issues">Báo lỗi ↗</a></footer></body></html>
-
-
+<footer class="wrap"><a class="brand" href="#"><img src="lumen.svg" alt="" width="32" height="32">Lumen</a><p>An independent nonprofit project unaffiliated with Mojang or Microsoft.<br>NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.</p><a href="https://github.com/thanhnhat23/LumenLauncher/issues">Report an issue ↗</a></footer></body></html>

@@ -49,7 +49,7 @@ fn pack(z: &mut Archive, src: &Path, prefix: &str) -> R<()> {
     use std::os::windows::fs::MetadataExt;
     let meta = io(fs::symlink_metadata(src))?;
     if meta.file_attributes() & 0x400 != 0 {
-        return Err("Phát hiện liên kết thư mục. Đã dừng sao lưu.".into());
+        return Err(crate::i18n::text("folder_link_detected_backup_stopped").into());
     }
     if meta.is_dir() {
         for f in io(fs::read_dir(src))? {
@@ -64,7 +64,7 @@ fn pack(z: &mut Archive, src: &Path, prefix: &str) -> R<()> {
 }
 pub fn create(title: &str, ver: &str, label: &str, build: &str) -> R<String> {
     if !safe(title) || !safe(ver) || (!build.is_empty() && !safe(build)) {
-        return Err("Kiểm tra tên và phiên bản.".into());
+        return Err(crate::i18n::text("check_name_and_version").into());
     }
     let parts = crate::catalog::parts(ver, label, build)?;
     let (mut z, d) = archive()?;
@@ -84,7 +84,7 @@ pub fn create(title: &str, ver: &str, label: &str, build: &str) -> R<String> {
 }
 pub fn export(i: &Instance, duplicate: bool, template: bool) -> R<String> {
     idle()?;
-    let base = i.game.parent().ok_or("Thiếu thư mục")?;
+    let base = i.game.parent().ok_or(crate::i18n::text("missing_folder"))?;
     let (mut z, d) = archive()?;
     for n in [
         "instance.cfg",
@@ -124,9 +124,9 @@ pub fn export(i: &Instance, duplicate: bool, template: bool) -> R<String> {
         if template && d.parent() == Some(vault().as_path()) {
             let _ = fs::remove_file(d);
         }
-        result
+        result.map(|id| crate::i18n::render("added", &[&(id)]))
     } else {
-        Ok(format!("Đã xuất {}", d.display()))
+        Ok(crate::i18n::render("exported", &[&(d.display())]))
     }
 }
 pub fn backup_world(path: &Path) -> R<String> {
@@ -134,18 +134,18 @@ pub fn backup_world(path: &Path) -> R<String> {
     let (mut z, d) = archive()?;
     pack(&mut z, path, &name(path))?;
     z.finish().map_err(err)?;
-    Ok(format!("Đã sao lưu {}", d.display()))
+    Ok(crate::i18n::render("backed_up", &[&(d.display())]))
 }
 pub fn view(p: &Path) -> R<String> {
     if !p.is_file() {
-        return Err("Không tìm thấy tệp".into());
+        return Err(crate::i18n::text("file_not_found").into());
     }
     Command::new("explorer.exe")
         .arg("/select,")
         .arg(p)
         .spawn()
         .map_err(err)?;
-    Ok("Đã chọn tệp.".into())
+    Ok(crate::i18n::text("file_selected").into())
 }
 fn curl() -> Command {
     let mut cmd = Command::new("C:/Windows/System32/curl.exe");
@@ -211,7 +211,7 @@ pub fn search(i: &Instance, kind: usize, query: &str) -> R<Vec<Value>> {
     a["hits"]
         .as_array()
         .cloned()
-        .ok_or("Không đọc được kết quả".into())
+        .ok_or(crate::i18n::text("cannot_read_result").into())
 }
 fn loader(i: &Instance) -> String {
     i.loader
@@ -222,7 +222,7 @@ fn loader(i: &Instance) -> String {
 }
 pub fn releases(i: &Instance, kind: usize, id: &str) -> R<Vec<Value>> {
     if !id.chars().all(|c| c.is_ascii_alphanumeric()) {
-        return Err("ID dự án không hợp lệ".into());
+        return Err(crate::i18n::text("invalid_project_id").into());
     }
     let mut params = vec![("game_versions", json!([i.ver]).to_string())];
     if kind <= 1 && i.loader != "Vanilla" {
@@ -269,7 +269,7 @@ pub fn install(i: &Instance, kind: usize, f: &Value) -> R<String> {
         || !n.ends_with(ext)
         || !(url.starts_with("https://cdn.modrinth.com/data/") || crate::content::cf_url(url))
     {
-        return Err("Tên tệp hoặc CDN không hợp lệ".into());
+        return Err(crate::i18n::text("invalid_filename_or_cdn").into());
     }
     if kind != 1 {
         idle()?;
@@ -283,7 +283,7 @@ pub fn install(i: &Instance, kind: usize, f: &Value) -> R<String> {
     io(fs::create_dir_all(&dest))?;
     let path = dest.join(n);
     if path.exists() {
-        return Err("Tệp đã có sẵn.".into());
+        return Err(crate::i18n::text("file_already_exists").into());
     }
     let tmp = dest.join(format!(".lumen-{}.part", stamp()));
     let file = io(fs::File::create_new(&tmp))?;
@@ -295,32 +295,35 @@ pub fn install(i: &Instance, kind: usize, f: &Value) -> R<String> {
             .spawn())?
         .wait_with_output());
         if !run?.status.success() {
-            return Err("Tải thất bại".into());
+            return Err(crate::i18n::text("download_failed").into());
         }
         if crate::content::cf_url(url) {
             let mut hash = sha1::Sha1::new();
             io(std::io::copy(&mut io(fs::File::open(&tmp))?, &mut hash))?;
             if f["hashes"]["sha1"] != format!("{:x}", hash.finalize()) {
-                return Err("SHA-1 CurseForge không khớp".into());
+                return Err(crate::i18n::text("curseforge_sha_1_mismatch").into());
             }
         } else {
             let mut hash = Sha512::new();
             io(std::io::copy(&mut io(fs::File::open(&tmp))?, &mut hash))?;
             if f["hashes"]["sha512"] != format!("{:x}", hash.finalize()) {
-                return Err("SHA-512 không khớp".into());
+                return Err(crate::i18n::text("sha_512_mismatch").into());
             }
         }
         if kind == 0 {
             let incoming = compatible_mod(&tmp, &i.loader)?;
             if !incoming.is_empty() && scan(&i.game).iter().any(|m| m.active && m.id == incoming) {
-                return Err(format!("Đã có {incoming}. Tắt phiên bản cũ trước."));
+                return Err(crate::i18n::render(
+                    "incoming_already_exists_disable_the_old",
+                    &[&(incoming)],
+                ));
             }
         }
         io(fs::hard_link(&tmp, &path))?;
         if kind == 1 {
-            import(&path.to_string_lossy())
+            import(&path.to_string_lossy()).map(|id| crate::i18n::render("added", &[&(id)]))
         } else {
-            Ok(format!("Đã cài {n} • Đã đối chiếu mã băm"))
+            Ok(crate::i18n::render("installed_n_hash_verified", &[&(n)]))
         }
     })();
     let _ = fs::remove_file(tmp);
@@ -367,10 +370,13 @@ pub fn updates(i: &Instance, mods: &[Mod]) -> R<Vec<Value>> {
             .write_all(req.to_string().as_bytes()))?;
         let res = io(sub.wait_with_output())?;
         if !res.status.success() {
-            return Err("Modrinth không phản hồi. Thử lại sau.".into());
+            return Err(crate::i18n::text("modrinth_did_not_respond_try_later").into());
         }
         let data: Value = serde_json::from_slice(&res.stdout).map_err(err)?;
-        for (k, v) in data.as_object().ok_or("Dữ liệu phiên bản không hợp lệ")? {
+        for (k, v) in data
+            .as_object()
+            .ok_or(crate::i18n::text("invalid_version_data"))?
+        {
             let Some(m) = hashes.get(k) else { continue };
             let Some(files) = v["files"].as_array() else {
                 continue;
@@ -405,14 +411,16 @@ pub fn updates(i: &Instance, mods: &[Mod]) -> R<Vec<Value>> {
 }
 pub fn upgrade(i: &Instance, f: &Value) -> R<String> {
     idle()?;
-    let n = f["old"].as_str().ok_or("Thiếu mod cũ")?;
+    let n = f["old"]
+        .as_str()
+        .ok_or(crate::i18n::text("original_mod_missing"))?;
     if !safe(n) || !n.ends_with(".jar") {
-        return Err("Tên không hợp lệ".into());
+        return Err(crate::i18n::text("invalid_name").into());
     }
     let old = i.game.join("mods").join(n);
     let disabled = old.with_file_name(format!("{n}.disabled"));
     if sha512(&old)? != f["old_hash"] || disabled.exists() {
-        return Err("Tệp đã thay đổi hoặc đã có bản dự phòng.".into());
+        return Err(crate::i18n::text("file_changed_or_backup_exists").into());
     }
     io(fs::rename(&old, &disabled))?;
     let r = install(i, 0, f);
@@ -461,7 +469,7 @@ fn zip_roundtrip() {
 
 pub(crate) fn destination(label: &str) -> R<PathBuf> {
     if !safe(label) {
-        return Err("Tên instance không hợp lệ".into());
+        return Err(crate::i18n::text("invalid_instance_name").into());
     }
     let root = library_dir();
     io(fs::create_dir_all(&root))?;
@@ -475,7 +483,7 @@ pub(crate) fn destination(label: &str) -> R<PathBuf> {
             return Ok(path);
         }
     }
-    Err("Trùng tên instance".into())
+    Err(crate::i18n::text("duplicate_instance_name").into())
 }
 fn relative(s: &str) -> R<PathBuf> {
     if s.contains('\\')
@@ -488,7 +496,7 @@ fn relative(s: &str) -> R<PathBuf> {
                 )
         })
     {
-        return Err("Đường dẫn trong gói không an toàn".into());
+        return Err(crate::i18n::text("unsafe_pack_path").into());
     }
     Ok(PathBuf::from(s))
 }
@@ -502,7 +510,7 @@ fn write_file(dir: &Path, s: &str, reader: impl std::io::Read) -> R<()> {
 fn unpack(z: &mut zip::ZipArchive<fs::File>, dir: &Path) -> R<String> {
     use std::io::Read;
     if z.len() > 150000 {
-        return Err("Gói quá lớn".into());
+        return Err(crate::i18n::text("pack_too_large").into());
     }
     let mr = z.file_names().any(|x| x == "modrinth.index.json");
     let prefix = if mr {
@@ -514,7 +522,7 @@ fn unpack(z: &mut zip::ZipArchive<fs::File>, dir: &Path) -> R<String> {
                     .filter(|v| v.is_empty() || v.ends_with('/'))
                     .map(str::to_owned)
             })
-            .ok_or("Cần ZIP Prism hoặc MRPACK")?
+            .ok_or(crate::i18n::text("prism_zip_or_mrpack_required"))?
     };
     let game = dir.join("minecraft");
     io(fs::create_dir(&game))?;
@@ -528,22 +536,29 @@ fn unpack(z: &mut zip::ZipArchive<fs::File>, dir: &Path) -> R<String> {
         .map_err(err)?;
         title = d["name"].as_str().unwrap_or("Modpack").to_owned();
         let deps = &d["dependencies"];
-        let ver = deps["minecraft"].as_str().ok_or("Thiếu Minecraft")?;
+        let ver = deps["minecraft"]
+            .as_str()
+            .ok_or(crate::i18n::text("missing_minecraft"))?;
         let mut label = "Vanilla";
         let mut build = "";
-        for (key, v) in deps.as_object().ok_or("Thiếu dependencies")? {
+        for (key, v) in deps
+            .as_object()
+            .ok_or(crate::i18n::text("missing_dependencies"))?
+        {
             if key == "minecraft" {
                 continue;
             }
             if label != "Vanilla" {
-                return Err("Gói có nhiều loader".into());
+                return Err(crate::i18n::text("multiple_loaders_in_pack").into());
             }
             let found = crate::catalog::LOADERS
                 .iter()
                 .find(|x| x.2 == key)
-                .ok_or("Gói cần loader chưa hỗ trợ")?;
+                .ok_or(crate::i18n::text("pack_needs_an_unsupported_loader"))?;
             label = found.0;
-            build = v.as_str().ok_or("Thiếu bản loader")?;
+            build = v
+                .as_str()
+                .ok_or(crate::i18n::text("missing_loader_version"))?;
         }
         let parts = crate::catalog::parts(ver, label, build)?;
         io(fs::write(
@@ -551,11 +566,16 @@ fn unpack(z: &mut zip::ZipArchive<fs::File>, dir: &Path) -> R<String> {
             json!({"formatVersion":1,"components":parts}).to_string(),
         ))?;
         let mut total = 0u64;
-        for item in d["files"].as_array().ok_or("Thiếu danh sách tệp")? {
+        for item in d["files"]
+            .as_array()
+            .ok_or(crate::i18n::text("missing_file_list"))?
+        {
             if item["env"]["client"] == "unsupported" || item["env"]["client"] == "optional" {
                 continue;
             }
-            let path = item["path"].as_str().ok_or("Đường dẫn rỗng")?;
+            let path = item["path"]
+                .as_str()
+                .ok_or(crate::i18n::text("empty_path"))?;
             relative(path)?;
             let url = item["downloads"]
                 .as_array()
@@ -563,14 +583,14 @@ fn unpack(z: &mut zip::ZipArchive<fs::File>, dir: &Path) -> R<String> {
                 .flatten()
                 .filter_map(Value::as_str)
                 .find(|s| s.starts_with("https://cdn.modrinth.com/data/"))
-                .ok_or("Gói có nguồn ngoài CDN Modrinth")?;
+                .ok_or(crate::i18n::text("source_outside_modrinth_cdn"))?;
             let out = io(curl().args(["--max-filesize", "536870912", url]).output())?;
             total += out.stdout.len() as u64;
             if total > 12_000_000_000
                 || !out.status.success()
                 || item["hashes"]["sha512"] != format!("{:x}", Sha512::digest(&out.stdout))
             {
-                return Err(format!("Không xác thực được {path}"));
+                return Err(crate::i18n::render("cannot_verify_path", &[&(path)]));
             }
             write_file(&game, path, out.stdout.as_slice())?;
         }
@@ -591,12 +611,12 @@ fn unpack(z: &mut zip::ZipArchive<fs::File>, dir: &Path) -> R<String> {
             .as_array()
             .is_some_and(|a| a.iter().any(|c| c["uid"] == "net.minecraft"))
         {
-            return Err("Thiếu version Minecraft".into());
+            return Err(crate::i18n::text("missing_minecraft_version").into());
         }
         io(fs::write(dir.join("mmc-pack.json"), pack.to_string()))?;
     }
     if !safe(&title) {
-        return Err("Kiểm tra tên gói".into());
+        return Err(crate::i18n::text("check_pack_name").into());
     }
     let mut total = 0u64;
     for j in 0..z.len() {
@@ -617,7 +637,7 @@ fn unpack(z: &mut zip::ZipArchive<fs::File>, dir: &Path) -> R<String> {
         if let Some(file) = path.map(str::to_string) {
             total = total.saturating_add(entry.size());
             if total > 20_000_000_000 || entry.size() > 2_147_483_648 {
-                return Err("Vượt giới hạn giải nén".into());
+                return Err(crate::i18n::text("extraction_limit_exceeded").into());
             }
             write_file(&game, &file, entry)?;
         }
@@ -627,7 +647,7 @@ fn unpack(z: &mut zip::ZipArchive<fs::File>, dir: &Path) -> R<String> {
 pub fn import(s: &str) -> R<String> {
     let input = Path::new(s);
     if !input.is_file() {
-        return Err("Chọn đường dẫn ZIP hoặc MRPACK trên máy".into());
+        return Err(crate::i18n::text("choose_a_local_zip_or_mrpack").into());
     }
     let mut z = zip::ZipArchive::new(io(fs::File::open(input))?).map_err(err)?;
     let base = library_dir();
@@ -645,7 +665,7 @@ pub fn import(s: &str) -> R<String> {
             ),
         ))?;
         io(fs::rename(&tmp, &dst))?;
-        Ok(format!("Đã thêm {}", name(&dst)))
+        Ok(name(&dst))
     })();
     if task.is_err()
         && tmp.parent() == Some(base.as_path())
@@ -681,18 +701,18 @@ pub fn move_instance(p: &Path, restore: bool) -> R<String> {
         (library_dir(), archived())
     };
     if p.parent() != Some(from.as_path()) || !p.join("instance.cfg").is_file() || !safe(&name(p)) {
-        return Err("Sai thư mục instance.".into());
+        return Err(crate::i18n::text("invalid_instance_directory").into());
     }
     let dst = to.join(name(p));
     if dst.exists() {
-        return Err("Trùng tên instance, đã giữ nguyên.".into());
+        return Err(crate::i18n::text("duplicate_instance_name_no_changes_made").into());
     }
     io(fs::create_dir_all(to))?;
     io(fs::rename(p, dst))?;
     Ok(if restore {
-        "Đã khôi phục."
+        crate::i18n::text("restored")
     } else {
-        "Đã lưu trữ. Có thể khôi phục trong Thư viện."
+        crate::i18n::text("archived_restore_from_library")
     }
     .into())
 }

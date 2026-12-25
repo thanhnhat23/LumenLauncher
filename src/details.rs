@@ -17,25 +17,24 @@ pub fn identify(path: &Path) -> R<Value> {
             Some("jar" | "zip" | "mrpack")
         )
     {
-        return Err("Chỉ tra cứu tệp JAR, ZIP hoặc MRPACK".into());
+        return Err(crate::i18n::text("look_up_jar_zip_or_mrpack").into());
     }
     let hash = actions::sha512(path)?;
     let d = actions::api(
         &format!("version_file/{hash}"),
         &[("algorithm", "sha512".into())],
     )
-    .map_err(
-        |_| "Chưa đối chiếu được tệp với Modrinth. Kiểm tra mạng hoặc tìm theo tên trong Khám phá.",
-    )?;
+    .map_err(|_| crate::i18n::text("no_modrinth_match_check_network_or"))?;
     Ok(d["project_id"].clone())
 }
 pub fn project(source: &str, id: &str) -> R<Value> {
     if id.is_empty() || id.len() > 90 || !id.bytes().all(|v| v.is_ascii_alphanumeric()) {
-        return Err("ID dự án không hợp lệ".into());
+        return Err(crate::i18n::text("invalid_project_id").into());
     }
     if source == "curse" {
         let id = id.parse::<u64>().map_err(crate::err)?;
-        let key = std::env::var("LUMEN_CURSEFORGE_API_KEY").map_err(|_| "Thiếu khóa CurseForge")?;
+        let key = std::env::var("LUMEN_CURSEFORGE_API_KEY")
+            .map_err(|_| crate::i18n::text("missing_curseforge_key"))?;
         let fetch = |path: &str| {
             read_json(
                 agent()
@@ -69,7 +68,7 @@ pub fn project(source: &str, id: &str) -> R<Value> {
         );
     }
     if source != "modrinth" {
-        return Err("Nguồn không hợp lệ".into());
+        return Err(crate::i18n::text("invalid_source").into());
     }
     let d = actions::api(&format!("project/{id}"), &[])?;
     let team = actions::api(&format!("project/{id}/members"), &[]).unwrap_or_default();

@@ -12,8 +12,8 @@ pub(crate) fn agent() -> ureq::Agent {
 }
 pub(crate) fn read_json(req: ureq::Request) -> R<Value> {
     let r = req.call().map_err(|e| match e {
-        ureq::Error::Status(n, _) => format!("HTTP {n} • Kiểm tra quyền API."),
-        _ => "Không kết nối được máy chủ".into(),
+        ureq::Error::Status(n, _) => crate::i18n::render("http_n_check_api_permissions", &[&(n)]),
+        _ => crate::i18n::text("cannot_connect_to_server").into(),
     })?;
     serde_json::from_reader(r.into_reader().take(16777216)).map_err(err)
 }
@@ -22,10 +22,10 @@ fn err(e: impl std::fmt::Display) -> String {
 }
 pub fn curse(i: &Instance, kind: usize, q: &str, id: &str) -> R<Vec<Value>> {
     if kind == 1 && !id.is_empty() {
-        return Err("Dùng trang CurseForge để tải modpack".into());
+        return Err(crate::i18n::text("download_modpacks_from_curseforge").into());
     }
     let key = std::env::var("LUMEN_CURSEFORGE_API_KEY")
-        .map_err(|_| "Chưa có API key. Mở CurseForge rồi chọn tệp tải về.")?;
+        .map_err(|_| crate::i18n::text("no_api_key_open_curseforge_and"))?;
     let class = ["6", "4471", "12", "6552"][kind];
     let route = if id.is_empty() {
         "mods/search".to_owned()
@@ -63,7 +63,7 @@ pub fn curse(i: &Instance, kind: usize, q: &str, id: &str) -> R<Vec<Value>> {
     let mut out = vec![];
     for row in doc["data"]
         .as_array()
-        .ok_or("CurseForge không trả dữ liệu")?
+        .ok_or(crate::i18n::text("no_data_from_curseforge"))?
     {
         if id.is_empty() {
             out.push(json!({"project_id":row["id"].to_string(),"title":row["name"],"author":row["authors"][0]["name"],"description":row["summary"],"downloads":row["downloadCount"],"icon_url":row["logo"]["thumbnailUrl"],"gallery":row["screenshots"].as_array().into_iter().flatten().take(6).filter_map(|x|x["thumbnailUrl"].as_str()).collect::<Vec<_>>()}));
@@ -108,7 +108,7 @@ pub fn cf_url(u: &str) -> bool {
 }
 pub fn local(i: &Instance, kind: usize) -> R<String> {
     if kind == 1 {
-        return Err("Nhập ZIP Prism hoặc MRPACK trong Thư viện.".into());
+        return Err(crate::i18n::text("import_prism_zip_or_mrpack_in").into());
     }
     let ext = if kind == 0 { "jar" } else { "zip" };
     let Some(src) = rfd::FileDialog::new().add_filter(ext, &[ext]).pick_file() else {
@@ -120,18 +120,18 @@ pub fn local(i: &Instance, kind: usize) -> R<String> {
         || !src.is_file()
         || src.metadata().map_err(err)?.len() > 536870912
     {
-        return Err("Tệp không hợp lệ hoặc lớn hơn 512 MiB.".into());
+        return Err(crate::i18n::text("invalid_file_or_over_512_mib").into());
     }
     let mut zip = zip::ZipArchive::new(fs::File::open(&src).map_err(err)?).map_err(err)?;
     if kind == 0 {
         let id = compatible_mod(&src, &i.loader)?;
         if scan(&i.game).iter().any(|m| m.active && m.id == id) {
-            return Err(format!("Trùng ID {id}"));
+            return Err(crate::i18n::render("duplicate_id_id", &[&(id)]));
         }
     } else if (kind == 2 && zip.by_name("pack.mcmeta").is_err())
         || (kind == 3 && !zip.file_names().any(|v| v.starts_with("shaders/")))
     {
-        return Err("Sai cấu trúc gói".into());
+        return Err(crate::i18n::text("invalid_pack_structure").into());
     }
     let dir = i
         .game
@@ -144,7 +144,7 @@ pub fn local(i: &Instance, kind: usize) -> R<String> {
         let _ = fs::remove_file(dest);
         return Err(err(e));
     }
-    Ok(format!("Đã thêm {filename}"))
+    Ok(crate::i18n::render("added_filename", &[&(filename)]))
 }
 pub fn pack(dir: &Path, file: &str) -> R<String> {
     idle()?;
@@ -154,17 +154,19 @@ pub fn pack(dir: &Path, file: &str) -> R<String> {
     } else if file.ends_with(".zip") {
         format!("{file}.disabled")
     } else {
-        return Err("Chỉ hỗ trợ ZIP".into());
+        return Err(crate::i18n::text("zip_only").into());
     };
     if !src.is_file() || dir.join(&next).exists() {
-        return Err("Tên tệp đã tồn tại hoặc gói không hợp lệ".into());
+        return Err(crate::i18n::text("filename_exists_or_pack_invalid").into());
     }
     fs::rename(src, dir.join(next)).map_err(err)?;
-    Ok("Đã đổi trạng thái gói. Kiểm tra lựa chọn trong game.".into())
+    Ok(crate::i18n::text("pack_status_changed_check_selection_in").into())
 }
 pub fn skin(i: &Instance, index: usize, url: &str) -> R<String> {
     let profiles = crate::offline::load();
-    let user = profiles.get(index).ok_or("Chọn hồ sơ offline")?;
+    let user = profiles
+        .get(index)
+        .ok_or(crate::i18n::text("choose_an_offline_profile"))?;
     let data = if url.is_empty() {
         let Some(p) = rfd::FileDialog::new()
             .add_filter("PNG", &["png"])
@@ -173,12 +175,12 @@ pub fn skin(i: &Instance, index: usize, url: &str) -> R<String> {
             return Ok(String::new());
         };
         if !p.is_file() || p.metadata().map_err(err)?.len() > 1048576 {
-            return Err("PNG tối đa 1 MiB".into());
+            return Err(crate::i18n::text("png_up_to_1_mib").into());
         }
         fs::read(p).map_err(err)?
     } else {
         if !url.starts_with("https://") || url.len() > 2048 {
-            return Err("Dùng liên kết HTTPS trực tiếp tới ảnh PNG".into());
+            return Err(crate::i18n::text("use_a_direct_https_link_to").into());
         }
         let http = ureq::AgentBuilder::new()
             .redirects(0)
@@ -211,7 +213,7 @@ pub fn skin(i: &Instance, index: usize, url: &str) -> R<String> {
         let mut data = vec![];
         http.get(url)
             .call()
-            .map_err(|_| "Không tải được PNG. Thử chọn tệp trên máy.")?
+            .map_err(|_| crate::i18n::text("png_download_failed_choose_a_local"))?
             .into_reader()
             .take(1048577)
             .read_to_end(&mut data)
@@ -227,7 +229,7 @@ fn save_skin(game: &Path, user: &str, data: &[u8]) -> R<String> {
         || data[16..20] != 64u32.to_be_bytes()
         || (data[20..24] != 32u32.to_be_bytes() && data[20..24] != 64u32.to_be_bytes())
     {
-        return Err("Cần PNG 64×64 hoặc 64×32".into());
+        return Err(crate::i18n::text("use_a_64_64_or_64").into());
     }
     let img = image::load_from_memory_with_format(data, image::ImageFormat::Png).map_err(err)?;
     let dir = game.join("config/offlineskins");
@@ -240,8 +242,9 @@ fn save_skin(game: &Path, user: &str, data: &[u8]) -> R<String> {
         fs::copy(&path, path.with_extension("png.bak")).map_err(err)?;
     }
     fs::rename(tmp, path).map_err(err)?;
-    Ok(format!(
-        "Đã lưu {user}.png • Trong game dùng /offlineskins list"
+    Ok(crate::i18n::render(
+        "saved_user_png_run_offlineskins_list",
+        &[&(user)],
     ))
 }
 #[test]

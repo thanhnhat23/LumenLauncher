@@ -16,7 +16,7 @@ const MC: &str = "net.minecraft";
 const INTER: &str = "net.fabricmc.intermediary";
 fn index(uid: &str, force: bool) -> R<(Value, bool)> {
     static LOCK: Mutex<()> = Mutex::new(());
-    let _hold = LOCK.lock().map_err(|_| "Danh mục bận")?;
+    let _hold = LOCK.lock().map_err(|_| crate::i18n::text("catalog_busy"))?;
     let dir = home().join("catalog");
     let path = dir.join(format!("{uid}.json"));
     let cached = || serde_json::from_str::<Value>(&read(&path)).ok();
@@ -47,7 +47,7 @@ fn index(uid: &str, force: bool) -> R<(Value, bool)> {
             serde_json::from_str(&read(&root().join("meta").join(uid).join("index.json"))).ok()
         })
         .map(|v| (v, true))
-        .ok_or_else(|| format!("Chưa tải được danh sách {uid}. Kiểm tra kết nối."))
+        .ok_or_else(|| crate::i18n::render("cannot_load_uid_check_your_connection", &[&(uid)]))
 }
 fn rows(v: &Value) -> Vec<&Value> {
     let mut list: Vec<_> = v["versions"]
@@ -105,7 +105,7 @@ pub fn loaders(label: &str, mc: &str, force: bool) -> R<Value> {
     let (_, uid, _) = LOADERS
         .iter()
         .find(|x| x.0 == label)
-        .ok_or("Loader không hợp lệ")?;
+        .ok_or(crate::i18n::text("invalid_loader"))?;
     let mapped = matches!(label, "Fabric" | "Quilt");
     let mut stale = false;
     if mapped {
@@ -127,12 +127,15 @@ pub fn parts(mc: &str, label: &str, version: &str) -> R<Vec<Value>> {
         let (_, uid, _) = LOADERS
             .iter()
             .find(|x| x.0 == label)
-            .ok_or("Loader không hợp lệ")?;
+            .ok_or(crate::i18n::text("invalid_loader"))?;
         if !loaders(label, mc, false)?["items"]
             .as_array()
             .is_some_and(|a| a.iter().any(|v| v["version"] == version))
         {
-            return Err(format!("{label} {version} không khớp Minecraft {mc}"));
+            return Err(crate::i18n::render(
+                "label_version_does_not_match_minecraft",
+                &[&(label), &(version), &(mc)],
+            ));
         }
         parts.push(json!({"uid":uid,"version":version}))
     }
