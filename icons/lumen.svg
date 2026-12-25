@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+<title>Lumen</title>
+<defs>
+<linearGradient id="a" x1="8" y1="6" x2="26" y2="54" gradientUnits="userSpaceOnUse"><stop stop-color="#d9ffe7"/><stop offset=".43" stop-color="#8effcb"/><stop offset="1" stop-color="#19a89b"/></linearGradient>
+<linearGradient id="b" x1="18" y1="53" x2="58" y2="41" gradientUnits="userSpaceOnUse"><stop stop-color="#36c9a7"/><stop offset="1" stop-color="#aeffbc"/></linearGradient>
+</defs>
+<path d="M7 16Q7 13 10 12L24 5V39L7 56Z" fill="url(#a)"/>
+<path d="M7 56 24 39 59 39 49 54Q47.5 56 44 56Z" fill="url(#b)"/>
+<path d="M7 56 24 39 40 39Z" fill="#04605e" opacity=".35"/>
+<path d="M44 3C46 15 48 18 60 20 48 22 46 25 44 36 42 25 40 22 28 20 40 18 42 15 44 3Z" fill="#ffdf96"/>
+</svg>
