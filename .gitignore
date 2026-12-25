@@ -3,7 +3,6 @@
 /*.log
 /check.txt
 /preview-*.png
-
 /node_modules
 /ui-dist
 /gen
@@ -11,9 +10,6 @@
 /tauri-preview.png
 /test-software.png
 /qa-*.png
-/backup-tauri-040
-/backup-tauri-050
-/backup-tauri-060
 /backup-tauri-*/
 /CurseForge-application.md
 /.vercel/

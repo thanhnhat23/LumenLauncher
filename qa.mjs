@@ -1,6 +1,9 @@
 import { preview } from "vite";
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
+import { mkdirSync } from "node:fs";
+
+mkdirSync("target/qa", { recursive: true });
 const server = await preview({
   preview: { host: "127.0.0.1", port: 4291, strictPort: true },
 });
@@ -165,7 +168,7 @@ try {
   };
   await page.getByRole("button", { name: "Chơi ngay" }).waitFor();
   await page.waitForTimeout(400);
-  await page.screenshot({ path: "qa-start.png" });
+  await page.screenshot({ path: "target/qa/qa-start.png" });
   await click("Quản lý");
   await page.locator(".entry").first().waitFor();
   assert.ok((await page.locator(".entry").count()) < 25);
@@ -180,11 +183,11 @@ try {
   await page.getByText("Xác nhận").waitFor();
   await esc();
   await page.waitForTimeout(320);
-  await page.screenshot({ path: "qa-mods.png" });
+  await page.screenshot({ path: "target/qa/qa-mods.png" });
   await click("Tùy chọn khởi chạy");
   await page.getByRole("dialog").waitFor();
   await page.waitForTimeout(300);
-  await page.screenshot({ path: "qa-options.png" });
+  await page.screenshot({ path: "target/qa/qa-options.png" });
   await esc();
   for (const name of ["Thế giới", "Gói tài nguyên", "Shader", "Ảnh chụp"]) {
     await click(name);
@@ -192,7 +195,7 @@ try {
   }
   await click("Nhật ký Minecraft");
   await page.getByLabel("Lọc nhật ký").fill("hello");
-  await page.screenshot({ path: "qa-log.png" });
+  await page.screenshot({ path: "target/qa/qa-log.png" });
   await click("Xem trước khi chia sẻ");
   await page.locator("textarea.review").waitFor();
   await esc();
@@ -212,17 +215,17 @@ try {
   await esc();
   await page.getByText("Kiểm tra thư viện").waitFor();
   await page.setViewportSize({ width: 1220, height: 780 });
-  await page.screenshot({ path: "qa-version.png" });
+  await page.screenshot({ path: "target/qa/qa-version.png" });
   await page.setViewportSize({ width: 940, height: 640 });
   await click("Thư viện");
   await page.waitForTimeout(320);
-  await page.screenshot({ path: "qa-library.png" });
+  await page.screenshot({ path: "target/qa/qa-library.png" });
   assert.ok(await page.evaluate(() => window.ops.includes("versions")));
   await click("Tạo instance");
   assert.equal(await page.getByRole("button", { name: "Đồng bộ" }).count(), 0);
   await page.getByText("Mới nhất").waitFor();
   await page.waitForTimeout(320);
-  await page.screenshot({ path: "qa-wizard.png" });
+  await page.screenshot({ path: "target/qa/qa-wizard.png" });
   assert.equal(await page.locator("select").count(), 0);
   await click("26.2");
   await page.evaluate(() => {
@@ -245,7 +248,7 @@ try {
   assert.equal(await page.getByRole("button", { name: "Đồng bộ" }).count(), 0);
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
   await page.waitForTimeout(200);
-  await page.screenshot({ path: "qa-loaders.png" });
+  await page.screenshot({ path: "target/qa/qa-loaders.png" });
   await page.getByText("Fabric Loader · 0.19.3").waitFor();
   await page.getByRole("dialog").waitFor();
   await esc();
@@ -256,7 +259,7 @@ try {
     await page.getByText("v1", { exact: true }).click();
     await page.getByText("Tải và cài đặt").waitFor();
     await page.waitForTimeout(220);
-    await page.screenshot({ path: "qa-packs.png" });
+    await page.screenshot({ path: "target/qa/qa-packs.png" });
     await click("Tải và cài đặt");
     await page.getByRole("dialog").waitFor({ state: "hidden" });
   }
@@ -311,7 +314,7 @@ try {
   await click("Xem chi tiết");
   await page.getByText("Sky lighting").waitFor();
   assert.equal(await page.locator(".project-copy script").count(), 0);
-  await page.screenshot({ path: "qa-project.png" });
+  await page.screenshot({ path: "target/qa/qa-project.png" });
   await page
     .locator(".pd-summary p")
     .evaluate((e) => (e.textContent = "Long project description ".repeat(24)));
@@ -346,7 +349,7 @@ try {
   await page.getByText("Tắt shader", { exact: true }).waitFor();
   await page.getByText("13.00 ms").first().waitFor();
   await page.waitForTimeout(350);
-  await page.screenshot({ path: "qa-memory.png" });
+  await page.screenshot({ path: "target/qa/qa-memory.png" });
   await click("Kiểm tra JVM");
   await page.waitForFunction(() => window.ops.includes("probeJava"));
   await click("Chơi");
