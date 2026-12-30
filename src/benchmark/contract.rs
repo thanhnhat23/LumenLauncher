@@ -58,6 +58,9 @@ pub struct Run {
     pub over50: u32,
     pub ram_samples: u32,
     pub peak_bytes: u64,
+    pub private_bytes: Option<u64>,
+    pub post_gc_heap_bytes: Option<u64>,
+    pub vram_bytes: Option<u64>,
     pub suspicious: bool,
 }
 
@@ -169,11 +172,32 @@ impl Run {
         Ok(())
     }
 }
+#[derive(Serialize)]
+pub struct MemoryMiB {
+    #[serde(rename = "workingSetMiB")]
+    pub working_set_mib: f64,
+    #[serde(rename = "peakMiB")]
+    pub peak_mib: f64,
+    #[serde(rename = "privateMiB")]
+    pub private_mib: Option<f64>,
+    #[serde(rename = "postGcHeapMiB")]
+    pub post_gc_heap_mib: Option<f64>,
+    #[serde(rename = "vramMiB")]
+    pub vram_mib: Option<f64>,
+}
+
 impl Run {
     pub fn p99_ms(&self) -> f64 {
         self.p99_ns as f64 / 1_000_000.
     }
-    pub fn working_set_mib(&self) -> f64 {
-        self.working_set_bytes as f64 / 1_048_576.
+    pub fn memory_mib(&self) -> MemoryMiB {
+        let mib = |bytes: u64| bytes as f64 / 1_048_576.;
+        MemoryMiB {
+            working_set_mib: mib(self.working_set_bytes),
+            peak_mib: mib(self.peak_bytes),
+            private_mib: self.private_bytes.map(mib),
+            post_gc_heap_mib: self.post_gc_heap_bytes.map(mib),
+            vram_mib: self.vram_bytes.map(mib),
+        }
     }
 }

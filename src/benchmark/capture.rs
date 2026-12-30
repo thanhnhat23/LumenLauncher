@@ -1,3 +1,4 @@
+use super::contract::{Run, Side};
 use sha2::{Digest, Sha256};
 use std::collections::HashSet;
 use std::io::{Cursor, Read};
@@ -185,7 +186,7 @@ pub fn weighted(samples: &[Option<(u32, u64)>; 60], durations: [u32; 3]) -> Chec
         count,
     })
 }
-use super::contract::{Run, Side};
+
 pub fn measure(
     id: u32,
     pair: u8,
@@ -205,6 +206,9 @@ pub fn measure(
             p99_ns: stats.p99_ns,
             working_set_bytes: ram.mean,
             peak_bytes: ram.peak,
+            private_bytes: None,
+            post_gc_heap_bytes: None,
+            vram_bytes: None,
             ram_samples: ram.count,
             over33: stats.over33,
             over50: stats.over50,

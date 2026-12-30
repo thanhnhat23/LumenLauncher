@@ -18,31 +18,31 @@ fn ratios(report: &Report, metric: impl Fn(&super::contract::Run) -> (u64, u64))
     result
 }
 
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Assessment {
+    pub reason: &'static str,
+    pub no_severe_stalls: bool,
+    pub median_p99_percent: f64,
+    pub median_fps_percent: f64,
+    pub median_ram_percent: f64,
+}
+
+impl Ratio {
+    fn percent(self) -> f64 {
+        let change = 100. * self.0.abs_diff(self.1) as f64 / self.1 as f64;
+        if self.0 < self.1 { -change } else { change }
+    }
+}
+
 pub fn decide(report: &Report, ceiling: u32) -> Result<&'static str, &'static str> {
+    Ok(assessment(report, ceiling)?.reason)
+}
+pub fn assessment(report: &Report, ceiling: u32) -> Result<Assessment, &'static str> {
     report.validate(ceiling)?;
     let fps = ratios(report, |r| (r.loops.into(), r.duration_ms.into()));
     let p99 = ratios(report, |r| (r.p99_ns, 1));
     let ram = ratios(report, |r| (r.working_set_bytes, 1));
-    let [lo, mid, hi] = match report.goal {
-        Goal::Stutter => p99,
-        Goal::Memory => ram,
-    };
-    if lo.0 < lo.1 && hi.0 > hi.1 {
-        let diff = hi.0 * lo.1 - lo.0 * hi.1;
-        let base = lo.1 * hi.1;
-        if diff > base / 20 * 3 + (base % 20) * 3 / 20 {
-            return Ok("unstable");
-        }
-    }
-    if 100 * fps[1].0 < 97 * fps[1].1 {
-        return Ok("fpsLoss");
-    }
-    if 100 * p99[1].0 > 105 * p99[1].1 {
-        return Ok("p99Loss");
-    }
-    if 100 * ram[1].0 > 105 * ram[1].1 {
-        return Ok("ramLoss");
-    }
     let totals = |side| {
         report
             .runs
@@ -54,16 +54,51 @@ pub fn decide(report: &Report, ceiling: u32) -> Result<&'static str, &'static st
     };
     let (na, da) = totals(Side::A);
     let (nb, db) = totals(Side::B);
-    if nb * da > na * db {
-        return Ok("stalls");
-    }
-    Ok(if mid.0 * 100 <= mid.1 * 90 {
-        "recommend"
-    } else {
-        "target"
+    Ok(Assessment {
+        reason: reason(report.goal, p99, ram, fps, nb * da > na * db),
+        no_severe_stalls: na == 0 && nb == 0,
+        median_p99_percent: p99[1].percent(),
+        median_fps_percent: fps[1].percent(),
+        median_ram_percent: ram[1].percent(),
     })
 }
 
+fn reason(
+    goal: Goal,
+    p99: [Ratio; 3],
+    ram: [Ratio; 3],
+    fps: [Ratio; 3],
+    more_stalls: bool,
+) -> &'static str {
+    let [lo, mid, hi] = match goal {
+        Goal::Stutter => p99,
+        Goal::Memory => ram,
+    };
+    if lo.0 < lo.1 && hi.0 > hi.1 {
+        let diff = hi.0 * lo.1 - lo.0 * hi.1;
+        let base = lo.1 * hi.1;
+        if diff > base / 20 * 3 + (base % 20) * 3 / 20 {
+            return "unstable";
+        }
+    }
+    if 100 * fps[1].0 < 97 * fps[1].1 {
+        return "fpsLoss";
+    }
+    if 100 * p99[1].0 > 105 * p99[1].1 {
+        return "p99Loss";
+    }
+    if 100 * ram[1].0 > 105 * ram[1].1 {
+        return "ramLoss";
+    }
+    if more_stalls {
+        return "stalls";
+    }
+    if mid.0 * 100 <= mid.1 * 90 {
+        "recommend"
+    } else {
+        "target"
+    }
+}
 #[derive(PartialEq)]
 struct Plan {
     environment: u64,

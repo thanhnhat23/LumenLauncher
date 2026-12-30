@@ -808,7 +808,7 @@ fn measured_run_has_display_units_and_distinct_sources() {
     let samples = std::array::from_fn(|i| Some(((i % 20) as u32 * 500, 2048 * 1048576)));
     let (run, hashes) = measure(1, 1, Side::A, &segments, &samples).unwrap();
     assert_eq!(run.p99_ms(), 12.5);
-    assert_eq!(run.working_set_mib(), 2048.);
+    assert_eq!(run.memory_mib().working_set_mib, 2048.);
     assert_eq!(run.loops, 360);
     let mut s = schedule(false);
     s.record(run, hashes).unwrap();
@@ -886,4 +886,77 @@ fn cutoff_for_time_alignment_is_inclusive() {
         Err("staleZip")
     );
     assert_eq!(Window { start: 59999, ..w }.validate(7), Err("clockDrift"));
+}
+
+#[test]
+fn memory_dimensions_remain_separate_and_optional() {
+    let mut raw = fixture()["cases"][2]["input"].clone();
+    let initial = serde_json::to_value(example(2)).unwrap();
+    assert!(initial["runs"][0]["privateBytes"].is_null());
+    for (field, v) in [
+        ("privateBytes", 3000u64),
+        ("postGcHeapBytes", 1200),
+        ("vramBytes", 4096),
+    ] {
+        raw["runs"][0][field] = json!(v * 1048576);
+    }
+    let report: Report = serde_json::from_value(raw).unwrap();
+    let displayed = report.runs[0].memory_mib();
+    assert_eq!(displayed.working_set_mib, 2000.);
+    assert_eq!(displayed.peak_mib, 2200.);
+    assert_eq!(displayed.private_mib, Some(3000.));
+    assert_eq!(displayed.post_gc_heap_mib, Some(1200.));
+    assert_eq!(displayed.vram_mib, Some(4096.));
+    assert_eq!(report.runs[1].memory_mib().private_mib, None);
+    assert_eq!(decide(&report, 4096), Ok("recommend"));
+}
+
+#[test]
+fn absence_of_stalls_is_distinct_from_no_regression() {
+    let mut report = example(2);
+    let first = assessment(&report, 4096).unwrap();
+    assert!(first.no_severe_stalls);
+    assert_eq!(first.reason, "recommend");
+    assert!((first.median_p99_percent + 11.).abs() < 1e-10);
+    assert_eq!(first.median_fps_percent, 0.);
+    assert_eq!(first.median_ram_percent, 0.);
+    for run in &mut report.runs {
+        run.over50 = 1;
+    }
+    let both = assessment(&report, 4096).unwrap();
+    assert!(!both.no_severe_stalls);
+    assert_eq!(both.reason, "recommend");
+    report.runs[1].over50 = 2;
+    let more = assessment(&report, 4096).unwrap();
+    assert_eq!(more.reason, "stalls");
+    assert!(!more.no_severe_stalls);
+    report.runs[1].loops = 0;
+    assert!(assessment(&report, 4096).is_err());
+}
+
+#[test]
+fn memory_goal_needs_a_median_win_and_guardrails() {
+    let mut r = example(3);
+    let metrics = assessment(&r, 4096).unwrap();
+    assert_eq!(metrics.median_ram_percent, -15.);
+    assert_eq!(metrics.median_fps_percent, -6.);
+    for i in [1, 2, 5] {
+        r.runs[i].loops = 2910;
+    }
+    assert_eq!(decide(&r, 4096), Ok("recommend"));
+    for i in [1, 2, 5] {
+        r.runs[i].working_set_bytes = 1800 * 1048576;
+    }
+    assert_eq!(decide(&r, 4096), Ok("recommend"));
+    r.runs[1].working_set_bytes += 1;
+    r.runs[2].working_set_bytes += 1;
+    assert_eq!(decide(&r, 4096), Ok("target"));
+    r.runs[1].working_set_bytes = 1900 * 1048576;
+    r.runs[2].working_set_bytes = 2100 * 1048576;
+    r.runs[5].working_set_bytes = 1800 * 1048576;
+    assert_eq!(decide(&r, 4096), Ok("target"));
+    r.runs[2].working_set_bytes += 1;
+    assert_eq!(decide(&r, 4096), Ok("unstable"));
+    r.runs[5].working_set_bytes = 0;
+    assert_eq!(decide(&r, 4096), Err("metrics"));
 }
